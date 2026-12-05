@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { --acad-green: #1dbf73; }
+body { background: #f7f8f7; color: #1a1a1a; font-family: Inter, system-ui, sans-serif; }
+.card { @apply bg-white rounded-xl border border-gray-200 shadow-sm; }
+.btn-green { @apply bg-acad-green text-white font-semibold rounded-lg px-5 py-2.5 hover:opacity-90 transition inline-flex items-center justify-center gap-2; }
+.btn-outline { @apply border border-gray-300 font-semibold rounded-lg px-5 py-2.5 hover:border-gray-500 transition inline-flex items-center justify-center gap-2 bg-white; }
+.input { @apply w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-acad-green/40 focus:border-acad-green bg-white; }
+.label { @apply block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5; }
+.badge { @apply inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

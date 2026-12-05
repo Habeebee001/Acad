@@ -1,1 +1,30 @@
 # Acad
+
+An institutional services marketplace with buyer/seller accounts, gigs, private messaging, orders, revisions, reviews, dispute resolution and admin moderation. Services must comply with institutions’ academic integrity rules.
+
+## Stack
+Next.js 16, React 19, TypeScript, Tailwind, **Turso/libSQL**, Zod, signed-cookie authentication, S3-compatible private storage, a transactional email outbox and optional Stripe checkout/Connect integrations.
+
+## Local preview
+```sh
+npm ci
+cp .env.example .env.local
+npm run db:migrate
+npm run db:seed
+npm run build
+npm run start -- --hostname 0.0.0.0
+```
+Local demo accounts all use `password123`: buyer@acad.test, sarah@acad.test, michael@acad.test, fatima@acad.test, admin@acad.test. Seeding resets the local database and refuses remote Turso URLs. **Never seed demo users into a hosted database.**
+
+## Checks
+```sh
+npm run build
+npm test
+npm audit --audit-level=high
+```
+Integration tests start a separate application server on port 3101 and use a disposable libSQL database. They do not spend money or send email. Test coverage includes permissions, input tampering, order transitions, pending earnings, double spending, dispute resolution replay, settlement replay, messaging, reporting, payment signatures and password reset revocation. The CI workflow runs these checks on pushes and PRs.
+
+## Hosted setup
+See [DEPLOYMENT.md](DEPLOYMENT.md) for Turso, provider configuration, workers, scheduled jobs and launch gates. See [ARCHITECTURE.md](ARCHITECTURE.md) for persistence and transaction trade-offs.
+
+**Status:** implemented and tested locally; not deployed or certified production-ready. Real-provider flows require credentials, supported-country checks, staging tests, reconciliation, legal review and operational setup. Production mode disables demo top-ups and welcome balances.

@@ -1,0 +1,12 @@
+node_modules/
+.next/
+data/acad.json
+.env*.local
+*.log
+.DS_Store
+data/*.db*
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+data/backups/

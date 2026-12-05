@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID, createHmac } from 'node:crypto';
+import { once } from 'node:events';
+import { unlink } from 'node:fs/promises';
+import { createClient } from '@libsql/client';
+
+// Isolated database, isolated server, no provider network calls.
+test('Acad marketplace integration', { timeout: 120000 }, async t => {
+  const file = `${process.cwd()}/data/test-${randomUUID()}.db`;
+  const env = { ...process.env, TURSO_DATABASE_URL: `file:${file}`, TURSO_AUTH_TOKEN: '', ACAD_DEMO: 'true', JWT_SECRET: randomBytes(32).toString('hex'), CRON_SECRET: randomBytes(24).toString('hex'), STRIPE_WEBHOOK_SECRET: randomBytes(24).toString('hex'), STRIPE_SECRET_KEY: '', S3_BUCKET: '', RESEND_API_KEY: '' };
+  execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'src/lib/seed.ts'], { env: { ...env, NODE_ENV: 'test' } });
+  const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3101', '--hostname', '0.0.0.0'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let logs = '';
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error(logs)), 20000);
+    server.stdout.on('data', b => { logs += b; if (logs.includes('Ready in')) { clearTimeout(timer); resolve(); } });
+    server.stderr.on('data', b => logs += b);
+    server.on('exit', code => { clearTimeout(timer); reject(Error(`Server exited ${code}: ${logs}`)); });
+  });
+  const db = createClient({ url: `file:${file}` });
+  t.after(async () => { server.kill(); await once(server, 'exit'); db.close(); for (const suffix of ['', '-wal', '-shm']) await unlink(file + suffix).catch(() => {}); });
+  const base = 'http://127.0.0.1:3101';
+  async function request(path, method = 'GET', body, cookie, headers = {}) {
+    const r = await fetch(base + path, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const data = await r.json();
+    return { r, data };
+  }
+  async function login(email) {
+    const { r, data } = await request('/api/auth/login', 'POST', { email, password: 'password123' });
+    assert.equal(r.status, 200, JSON.stringify(data));
+    return { cookie: r.headers.get('set-cookie').split(';')[0], user: data.user };
+  }
+  const buyer = await login('buyer@acad.test'), seller = await login('sarah@acad.test'), admin = await login('admin@acad.test');
+  let order;
+  const { data: listing } = await request('/api/gigs');
+  const gig = listing.gigs.find(g => g.sellerId === seller.user.id);
+  await t.test('health and access controls', async () => {
+    assert.equal((await request('/api/health')).r.status, 200);
+    assert.equal((await request('/api/orders')).r.status, 401);
+    assert.equal((await request('/api/admin', 'GET', undefined, buyer.cookie)).r.status, 403);
+    assert.equal((await request('/api/users', 'PATCH', { role: 'ADMIN' }, buyer.cookie)).r.status, 400);
+    assert.equal((await request('/api/users', 'PATCH', { name: 'Attacker' }, buyer.cookie, { Origin: 'https://evil.example' })).r.status, 403);
+    const detail = await request(`/api/gigs/${gig.id}`);
+    assert.ok(!JSON.stringify(detail.data).includes('passwordHash'));
+  });
+  await t.test('server rejects tampered extras and invalid packages', async () => {
+    assert.equal((await request('/api/orders', 'POST', { gigId: gig.id, extras: [{ name: 'Fake discount', price: -100 }] }, buyer.cookie)).r.status, 400);
+    assert.equal((await request(`/api/gigs/${gig.id}`, 'PATCH', { sellerId: buyer.user.id }, seller.cookie)).r.status, 400);
+    assert.equal((await request('/api/reviews', 'POST', { orderId: randomUUID(), rating: '5', comment: 'Review' }, buyer.cookie)).r.status, 400);
+  });
+  await t.test('order, revision, completion and protected ledger', async () => {
+    const created = await request('/api/orders', 'POST', { gigId: gig.id, packageTier: 0, requirements: 'Tutoring and code review guidance' }, buyer.cookie);
+    assert.equal(created.r.status, 201, JSON.stringify(created.data)); order = created.data.order;
+    async function act(action, who, note = '') { return request(`/api/orders/${order.id}`, 'PATCH', { action, note }, who.cookie); }
+    assert.equal((await act('deliver', buyer)).r.status, 403);
+    assert.equal((await act('accept', seller)).r.status, 200);
+    assert.equal((await act('deliver', seller, 'Guidance ready')).r.status, 200);
+    assert.equal((await act('revision', buyer, 'Please explain the testing approach')).r.status, 200);
+    assert.equal((await act('deliver', seller, 'Revised guidance')).r.status, 200);
+    assert.equal((await act('complete', buyer)).r.status, 200);
+    assert.equal((await act('complete', buyer)).r.status, 400);
+    assert.equal((await act('accept', seller)).r.status, 400);
+    assert.equal((await act('dispute', buyer)).r.status, 400);
+    const wallet = (await request('/api/wallet', 'GET', undefined, seller.cookie)).data;
+    assert.equal(wallet.balance, seller.user.balance, 'pending earnings must not be spendable');
+    assert.equal(wallet.pendingClearance, seller.user.pendingClearance + order.price * .8);
+    assert.equal((await request('/api/reviews', 'POST', { orderId: order.id, rating: 5, comment: 'Helpful guidance and explanations' }, buyer.cookie)).r.status, 201);
+    assert.equal((await request('/api/reviews', 'POST', { orderId: order.id, rating: 5, comment: 'Duplicate' }, buyer.cookie)).r.status, 409);
+    const activity = (await request(`/api/orders/${order.id}/activity`, 'GET', undefined, buyer.cookie)).data;
+    assert.equal(activity.events.length, 6);
+  });
+  await t.test('concurrent checkout cannot overspend and disputes settle only once', async () => {
+    const other = await login('amina@acad.test');
+    const calls = await Promise.all(Array.from({ length: 3 }, () => request('/api/orders', 'POST', { gigId: gig.id, packageTier: 0 }, other.cookie)));
+    assert.equal(calls.filter(x => x.r.status === 201).length, 2);
+    assert.equal(calls.filter(x => x.r.status === 402).length, 1);
+    const held = calls.find(x => x.r.status === 201).data.order;
+    const before = (await request('/api/wallet', 'GET', undefined, other.cookie)).data.balance;
+    assert.equal((await request(`/api/orders/${held.id}`, 'PATCH', { action: 'dispute', note: 'Please mediate the scope disagreement' }, other.cookie)).r.status, 200);
+    const disputes = (await request('/api/disputes', 'GET', undefined, admin.cookie)).data.disputes;
+    const dispute = disputes.find(x => x.orderId === held.id);
+    const resolution = { action: 'resolve_dispute', id: dispute.id, resolution: 'REFUND_BUYER' };
+    assert.equal((await request('/api/admin', 'PATCH', resolution, admin.cookie)).r.status, 200);
+    assert.equal((await request('/api/admin', 'PATCH', resolution, admin.cookie)).r.status, 400);
+    assert.equal((await request('/api/wallet', 'GET', undefined, other.cookie)).data.balance, before + held.total);
+  });
+  await t.test('scheduled clearance runs once', async () => {
+    const result = await db.execute({ sql: "SELECT id, document FROM transactions WHERE json_extract(document, '$.orderId') = ? AND json_extract(document, '$.type') = 'PENDING_EARNING'", args: [order.id] });
+    const tx = JSON.parse(result.rows[0].document); tx.createdAt = new Date(Date.now() - 15 * 86400000).toISOString();
+    await db.execute({ sql: 'UPDATE transactions SET document=? WHERE id=?', args: [JSON.stringify(tx), tx.id] });
+    assert.equal((await request('/api/jobs/settle', 'GET')).r.status, 401);
+    const headers = { Authorization: `Bearer ${env.CRON_SECRET}` };
+    assert.equal((await request('/api/jobs/settle', 'GET', undefined, undefined, headers)).data.cleared, 1);
+    assert.equal((await request('/api/jobs/settle', 'GET', undefined, undefined, headers)).data.cleared, 0);
+  });
+  await t.test('messaging, reports, private-file denial', async () => {
+    const sent = await request('/api/messages', 'POST', { receiverId: seller.user.id, gigId: gig.id, body: 'Can you explain this approach?' }, buyer.cookie);
+    assert.equal(sent.r.status, 201);
+    const inbox = await request(`/api/conversations/${sent.data.conversation.id}`, 'GET', undefined, seller.cookie);
+    assert.equal(inbox.r.status, 200); assert.ok(!JSON.stringify(inbox.data).includes('passwordHash'));
+    assert.equal((await request(`/api/uploads/${randomUUID()}/download`, 'GET', undefined, buyer.cookie)).r.status, 404);
+    assert.equal((await request('/api/reports', 'POST', { targetType: 'gig', targetId: gig.id, reason: 'Please review the description of this service' }, buyer.cookie)).r.status, 201);
+    const mod = await request('/api/admin/moderation', 'GET', undefined, admin.cookie);
+    assert.equal(mod.data.reports.length, 1);
+  });
+  await t.test('payment webhook signature, credit and replay protection', async () => {
+    const id = randomUUID();
+    await db.execute({ sql: 'INSERT INTO paymentIntents(id, document) VALUES (?, ?)', args: [id, JSON.stringify({ id, userId: buyer.user.id, sessionId: 'cs_test', amountCents: 5000, currency: 'usd', status: 'PENDING' })] });
+    const raw = JSON.stringify({ id: 'evt_test', type: 'checkout.session.completed', data: { object: { id: 'cs_test', payment_status: 'paid', amount_total: 5000, currency: 'usd', metadata: { intentId: id } } } });
+    const timestamp = Math.floor(Date.now() / 1000), sig = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${raw}`).digest('hex');
+    const call = signature => fetch(base + '/api/webhooks/stripe', { method: 'POST', headers: { 'stripe-signature': signature }, body: raw });
+    assert.equal((await call('invalid')).status, 400);
+    const before = (await request('/api/wallet', 'GET', undefined, buyer.cookie)).data.balance;
+    assert.equal((await call(`t=${timestamp},v1=${sig}`)).status, 200);
+    assert.equal((await call(`t=${timestamp},v1=${sig}`)).status, 200);
+    assert.equal((await request('/api/wallet', 'GET', undefined, buyer.cookie)).data.balance, before + 50);
+  });
+  await t.test('verification, reset-token reuse rejection and session revocation', async () => {
+    const email = `test-${randomUUID()}@acad.test`;
+    const result = await request('/api/auth/register', 'POST', { name: 'Test User', email, password: 'strong-password-123' });
+    assert.equal(result.r.status, 200, JSON.stringify(result.data)); const cookie = result.r.headers.get('set-cookie').split(';')[0];
+    const verificationMail = await db.execute({ sql: "SELECT document FROM outbox WHERE json_extract(document, '$.to') = ?", args: [email] });
+    const verifyToken = JSON.parse(verificationMail.rows[0].document).text.match(/token=([a-f0-9]{64})/)[1];
+    assert.equal((await request('/api/auth/verify-email', 'POST', { token: verifyToken })).r.status, 200);
+    assert.equal((await request('/api/auth/verify-email', 'POST', { token: verifyToken })).r.status, 400);
+    await request('/api/auth/forgot-password', 'POST', { email });
+    const mail = await db.execute({ sql: "SELECT document FROM outbox WHERE json_extract(document, '$.to') = ?", args: [email] });
+    const text = mail.rows.map(x => JSON.parse(x.document)).find(x => x.subject.includes('Reset')).text;
+    const token = text.match(/token=([a-f0-9]{64})/)[1];
+    assert.equal((await request('/api/auth/reset-password', 'POST', { token, password: 'another-strong-password' })).r.status, 200);
+    assert.equal((await request('/api/auth/reset-password', 'POST', { token, password: 'another-strong-password' })).r.status, 400);
+    assert.equal((await request('/api/auth/me', 'GET', undefined, cookie)).data.user, null);
+  });
+  await t.test('live mode refuses demo credit and unconfigured services', async () => {
+    const live = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3102'], { env: { ...env, ACAD_DEMO: 'false' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise((resolve, reject) => {
+        let text = ''; const timer = setTimeout(() => reject(Error('Live-mode server startup timeout')), 20000);
+        live.stdout.on('data', b => { text += b; if (text.includes('Ready in')) { clearTimeout(timer); resolve(); } });
+        live.once('exit', code => { clearTimeout(timer); reject(Error(`Live server exited ${code}`)); });
+      });
+      async function post(path, body, cookie = buyer.cookie) {
+        return fetch('http://127.0.0.1:3102' + path, { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      }
+      assert.equal((await post('/api/wallet', { amount: 100 })).status, 403);
+      assert.equal((await post('/api/payments/initialize', { amount: 50, requestId: randomUUID() })).status, 503);
+      assert.equal((await post('/api/uploads', { name: 'guide.pdf', mime: 'application/pdf', size: 100 })).status, 503);
+      const signup = await post('/api/auth/register', { name: 'Live Test', email: `live-${randomUUID()}@acad.test`, password: 'strong-password-123' });
+      assert.equal((await signup.json()).user.balance, 0);
+      assert.ok(signup.headers.get('set-cookie').includes('Secure'));
+    } finally { live.kill(); await once(live, 'exit'); }
+  });
+  await t.test('uncertain transfers stay reserved and cannot be refunded', async () => {
+    const id = randomUUID();
+    const row = await db.execute({ sql: 'SELECT document FROM users WHERE id=?', args: [seller.user.id] });
+    const user = JSON.parse(row.rows[0].document); user.payoutsEnabled = true;
+    await db.execute({ sql: 'UPDATE users SET document=? WHERE id=?', args: [JSON.stringify(user), user.id] });
+    await db.execute({ sql: 'INSERT INTO withdrawals(id, document) VALUES (?, ?)', args: [id, JSON.stringify({ id, userId: seller.user.id, amount: 10, destination: 'acct_test', status: 'REQUESTED' })] });
+    const body = { action: 'approve_withdrawal', id, reason: 'Test uncertain provider response' };
+    assert.equal((await request('/api/admin/moderation', 'PATCH', body, admin.cookie)).r.status, 502);
+    const withdrawal = await db.execute({ sql: 'SELECT document FROM withdrawals WHERE id=?', args: [id] });
+    assert.equal(JSON.parse(withdrawal.rows[0].document).status, 'PROCESSING');
+    assert.equal((await request('/api/admin/moderation', 'PATCH', { ...body, action: 'reject_withdrawal' }, admin.cookie)).r.status, 404);
+  });
+  await t.test('encrypted backup restores into an empty database and revokes sessions', async () => {
+    const key = randomBytes(32).toString('hex');
+    const output = execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/backup.ts'], { env: { ...env, BACKUP_ENCRYPTION_KEY: key } }).toString();
+    const backupFile = output.match(/written to (data\/backups\/[^.]+\.enc)/)[1];
+    const restoreFile = file + '-restored';
+    try {
+      const restoreEnv = { ...env, TURSO_DATABASE_URL: `file:${restoreFile}`, ACAD_BACKUP_FILE: backupFile, BACKUP_ENCRYPTION_KEY: key };
+      execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/restore.ts'], { env: restoreEnv });
+      const restored = createClient({ url: `file:${restoreFile}` });
+      const rows = await restored.execute({ sql: "SELECT document FROM users WHERE id=?", args: [buyer.user.id] });
+      assert.equal(JSON.parse(rows.rows[0].document).tokenVersion, 1); restored.close();
+      assert.throws(() => execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/restore.ts'], { env: restoreEnv, stdio: 'pipe' }));
+    } finally { await unlink(backupFile).catch(() => {}); for (const suffix of ['', '-wal', '-shm']) await unlink(restoreFile + suffix).catch(() => {}); }
+  });
+
+});

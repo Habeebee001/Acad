@@ -1,0 +1,28 @@
+-- Acad libSQL/Turso migration 001. Documents are versioned in source; indexes enforce core uniqueness.
+CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS gigs (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS transactions (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS favorites (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS disputes (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS authTokens (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS orderEvents (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS auditLogs (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS paymentEvents (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS paymentIntents (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS withdrawals (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE TABLE IF NOT EXISTS rateLimits (id TEXT PRIMARY KEY, document TEXT NOT NULL CHECK(json_valid(document)));
+CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (lower(json_extract(document, '$.email')));
+CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users (lower(json_extract(document, '$.username')));
+CREATE UNIQUE INDEX IF NOT EXISTS review_order ON reviews (json_extract(document, '$.orderId'));
+CREATE UNIQUE INDEX IF NOT EXISTS favorite_pair ON favorites (json_extract(document, '$.userId'), json_extract(document, '$.gigId'));
+CREATE UNIQUE INDEX IF NOT EXISTS dispute_order ON disputes (json_extract(document, '$.orderId'));
+INSERT OR IGNORE INTO schema_migrations(version) VALUES (1);

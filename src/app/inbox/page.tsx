@@ -1,0 +1,80 @@
+"use client";
+import { useEffect, useState } from "react";
+import UploadFiles from "@/components/UploadFiles";
+import ReportButton from "@/components/ReportButton";
+import Link from "next/link";
+import { timeAgo } from "@/lib/utils";
+
+export default function Inbox() {
+  const [convs, setConvs] = useState<any[]>([]);
+  const [active, setActive] = useState<any>(null);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [body, setBody] = useState("");
+  const [user, setUser] = useState<any>(null);
+
+  const loadConvs = () => fetch("/api/messages").then((r) => r.json()).then((d) => setConvs(d.conversations || []));
+  useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d) => setUser(d.user)); loadConvs(); }, []);
+  useEffect(() => { const t = setInterval(loadConvs, 5000); return () => clearInterval(t); }, []);
+
+  const open = (c: any) => {
+    setActive(c);
+    fetch(`/api/conversations/${c.id}`).then((r) => r.json()).then((d) => { setMessages(d.messages || []); loadConvs(); });
+  };
+
+  useEffect(() => {
+    const refresh = () => { loadConvs(); if (active) fetch(`/api/conversations/${active.id}`).then(r => r.json()).then(d => setMessages(d.messages || [])); };
+    window.addEventListener("acad:update", refresh);
+    const timer = setInterval(refresh, 10000);
+    return () => { window.removeEventListener("acad:update", refresh); clearInterval(timer); };
+  }, [active?.id]);
+
+  const send = async () => {
+    if (!body.trim() || !active) return;
+    const otherId = active.buyerId === user.id ? active.sellerId : active.buyerId;
+    const r = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ receiverId: otherId, gigId: active.gigId, orderId: active.orderId, body, attachment: attachments[0] }) });
+    if (r.ok) { setBody(""); open(active); }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-10">
+      <h1 className="text-3xl font-extrabold">Inbox 💬</h1>
+      <p className="text-gray-500 mt-1">Connect directly with buyers and sellers. Conversations are tied to gigs and orders.</p>
+      <div className="grid md:grid-cols-3 gap-6 mt-8">
+        <div className="card divide-y">
+          {convs.length === 0 && <div className="p-8 text-center text-gray-500 text-sm">No conversations yet. <Link href="/gigs" className="text-acad-green font-semibold">Browse gigs</Link> and click “Contact seller”.</div>}
+          {convs.map((c) => (
+            <button key={c.id} onClick={() => open(c)} className={`w-full text-left p-4 hover:bg-gray-50 ${active?.id === c.id ? "bg-green-50" : ""}`}>
+              <div className="flex items-center gap-2"><span className="w-8 h-8 rounded-full bg-acad-green text-white flex items-center justify-center font-bold text-xs">{c.other?.name?.[0]}</span><b className="text-sm">{c.other?.name}</b><span className="ml-auto text-xs text-gray-400">{timeAgo(c.lastAt)}</span></div>
+              <div className="text-sm text-gray-600 line-clamp-2 mt-1">{c.lastMessage}</div>
+              {c.gig && <div className="text-xs text-acad-green mt-1 line-clamp-1">{c.gig.title}</div>}
+            </button>
+          ))}
+        </div>
+        <div className="card md:col-span-2 flex flex-col min-h-[500px]">
+          {!active ? <div className="flex-1 flex items-center justify-center text-gray-400">Select a conversation</div> : (
+            <>
+              <div className="p-4 border-b"><b>{active.other?.name || "Chat"}</b> {active.gig && <Link href={`/gigs/${active.gigId}`} className="text-acad-green text-sm ml-2">{active.gig.title}</Link>}</div>
+              <div className="flex-1 p-4 space-y-3 overflow-auto">
+                {messages.map((m) => (
+                  <div key={m.id} className={`flex ${m.senderId === user?.id ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[75%] rounded-2xl px-4 py-2 text-sm ${m.senderId === user?.id ? "bg-acad-green text-white" : "bg-gray-100"}`}>
+                      <div>{m.body}</div>{m.attachment && <a href={`/api/uploads/${m.attachment}/download`} className="underline text-xs">Download attachment</a>}
+                      <ReportButton targetId={m.id} targetType="message" />
+                      <div className="text-[10px] opacity-60 mt-1">{timeAgo(m.createdAt)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <details className="px-4 py-2 text-sm"><summary className="cursor-pointer">Attach a file</summary><UploadFiles onChange={setAttachments} /></details>
+              <div className="p-4 border-t flex gap-2">
+                <input className="input" value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Type a message…" />
+                <button onClick={send} className="btn-green">Send</button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
