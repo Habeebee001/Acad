@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import SellerProgress from "@/components/SellerProgress";
 import WalletActions from "@/components/WalletActions";
 import Link from "next/link";
 import { money, fmtDate, ORDER_STATUS_LABEL } from "@/lib/utils";
@@ -41,6 +42,7 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {isSeller && <SellerProgress />}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8">
         <div className="card p-5"><div className="text-sm text-gray-500">Wallet balance</div><div className="text-3xl font-extrabold mt-1">{money(user.balance)}</div><div className="text-xs text-gray-400 mt-1">Available account credit</div></div>
         <div className="card p-5"><div className="text-sm text-gray-500">Active orders</div><div className="text-3xl font-extrabold mt-1">{active.length}</div></div>

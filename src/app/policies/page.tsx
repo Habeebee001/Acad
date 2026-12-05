@@ -1,3 +1,5 @@
+import { SELLER_LEVELS } from "@/lib/seller-levels";
+
 export default function Policies() {
   const sections = [
     ["🔒 Escrow & Payments Policy", "Orders reserve wallet credit until delivery is accepted, auto-completed, or resolved through cancellation or dispute. This is an internal order ledger, not a representation of licensed escrow services. Buyer service fee is 5% (minimum $2). Seller platform fee is 20% deducted on completion. Seller funds clear 14 days after completion. Cancellation before delivery = full refund to buyer."],
@@ -8,7 +10,7 @@ export default function Policies() {
     ["⭐ Reviews", "Only buyers with completed orders can review. Reviews cannot be edited or deleted after submission. Sellers cannot review buyers. Fake reviews are prohibited and result in suspension."],
     ["🎓 Academic Integrity", "Acad is a study-support marketplace. Work delivered must be used as a guide/reference and submitted in compliance with your institution's academic integrity policy. Sellers must produce original work and must not guarantee grades. Plagiarism is grounds for refund and suspension."],
     ["🤐 Confidentiality", "All messages, files and personal data shared in orders are confidential and must not be shared outside the order."],
-    ["👤 Seller Levels", "New Seller → Level 1 (5+ orders, 4.5★+) → Level 2 (20+ orders, 4.5★+) → Top Rated (50+ orders, 4.7★+). Levels are reputation labels; they do not currently change prices or search ranking."],
+    ["👤 Seller Levels", SELLER_LEVELS.map(l => `${l.name}: up to ${l.gigLimit} gigs; ${l.orders} completed orders, ${l.clients} unique buyers, $${l.sales} completed sales, ${l.rating} average verified-order rating and ${l.days} days on Acad${l.manual ? "; admin approval required" : ""}.`).join(" ") + " Active, paused and draft gigs count toward the limit; archived gigs do not. Eligibility is recalculated from completed orders and their reviews. If your level decreases, excess active gigs are paused, not deleted."],
   ];
   return (
     <div className="max-w-4xl mx-auto px-4 py-12">

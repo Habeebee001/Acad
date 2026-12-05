@@ -39,7 +39,7 @@ async function handlePATCH(req: Request) {
     notify(db, order.buyerId, "Dispute resolved", `Resolution: ${d.resolution}`, "/orders");
     notify(db, order.sellerId, "Dispute resolved", `Resolution: ${d.resolution}`, "/orders");
   } else if (action === "delete_gig") {
-    const gig = db.gigs.find(g => g.id === id); if (gig) gig.status = "PAUSED";
+    const gig = db.gigs.find(g => g.id === id); if (gig) { gig.status = "PAUSED"; gig.moderationHold = true; }
   } else if (action === "delete_user") {
     const target = db.users.find(u => u.id === id && u.role !== "ADMIN"); if (target) { target.suspended = true; target.tokenVersion = (target.tokenVersion || 0) + 1; db.gigs.filter(g => g.sellerId === target.id).forEach(g => g.status = "PAUSED"); }
   }

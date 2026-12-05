@@ -1,3 +1,4 @@
+import { refreshSellerLevel } from "./seller-levels";
 import { loadDB, saveDB, nowISO, uid, addTransaction, releaseEscrow } from "./db";
 import crypto from "node:crypto";
 export function authorizedJob(req: Request) {
@@ -24,6 +25,7 @@ export function settleOrders() {
     addTransaction(db, seller.id, "CLEARANCE", tx.amount, "Earnings cleared", tx.orderId); cleared++;
   }
   db.authTokens = db.authTokens.filter(x => Date.parse(x.expiresAt) > Date.now());
+  db.users.filter(u => ["SELLER", "ADMIN"].includes(u.role)).forEach(u => refreshSellerLevel(db, u));
   saveDB();
   return { completed, cleared };
 }

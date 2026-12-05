@@ -1,10 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORIES, DISCIPLINES, INSTITUTION_TYPES } from "@/lib/utils";
 
 export default function CreateGig() {
   const router = useRouter();
+  const [progress, setProgress] = useState<any>(null);
+  useEffect(() => { fetch("/api/seller/progress").then(r => r.json()).then(setProgress); }, []);
   const [form, setForm] = useState({ title: "", category: "Assignments", subcategory: "", discipline: "Computer Science", institutionType: "University", description: "", tags: "", image: "", requirements: "" });
   const [pkgs, setPkgs] = useState([
     { name: "Basic", price: 50, deliveryDays: 5, revisions: 1, features: "" },
@@ -32,6 +34,7 @@ export default function CreateGig() {
     <div className="max-w-3xl mx-auto px-4 py-10">
       <h1 className="text-3xl font-extrabold">Create a new gig</h1>
       <p className="text-gray-500 mt-1">Describe your service, set 3 packages, publish and start receiving orders.</p>
+      {progress?.level && <div className="card p-4 mt-5 text-sm"><b>{progress.level.name}</b> · {progress.gigCount}/{progress.level.gigLimit} gigs used · {progress.availableSlots} slots available. <a className="text-acad-green underline" href="/seller">Manage gigs and level progress</a></div>}
       {err && <div className="mt-4 bg-red-50 text-red-700 rounded-lg p-3 text-sm">{err}</div>}
       {ok && <div className="mt-4 bg-green-50 text-green-700 rounded-lg p-3 text-sm">{ok}</div>}
       <form onSubmit={submit} className="card p-6 mt-6 space-y-5">
@@ -62,7 +65,7 @@ export default function CreateGig() {
             ))}
           </div>
         </div>
-        <button className="btn-green w-full">Publish gig</button>
+        <button disabled={!progress?.level || progress.availableSlots === 0} className="btn-green w-full disabled:opacity-40">{progress?.availableSlots === 0 ? "Gig limit reached" : "Publish gig"}</button>
       </form>
     </div>
   );

@@ -1,5 +1,6 @@
 // Turso/libSQL repository: indexed document tables with atomic request transactions.
 import crypto from "crypto";
+import { refreshSellerLevel } from "./seller-levels";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createClient, type Client, type InStatement } from "@libsql/client";
 import fs from "node:fs";
@@ -15,7 +16,7 @@ export interface User {
   role: Role; avatar: string; bio: string; country: string; languages: string[];
   skills: string[]; sellerLevel: string; rating: number; ratingCount: number;
   balance: number; earnings: number; pendingClearance: number; isOnline: boolean;
-  isVerified: boolean; suspended?: boolean; tokenVersion?: number; memberSince: string; createdAt: string; updatedAt: string;
+  topRatedApprovedAt?: string | null; isVerified: boolean; suspended?: boolean; tokenVersion?: number; memberSince: string; createdAt: string; updatedAt: string;
 }
 export interface GigPackage { name: string; price: number; deliveryDays: number; revisions: number; features: string[] }
 export interface GigExtra { name: string; price: number; days: number }
@@ -24,7 +25,7 @@ export interface Gig {
   discipline: string; institutionType: string; description: string; tags: string[];
   images: string[]; packages: GigPackage[]; extras: GigExtra[];
   faqs: { q: string; a: string }[]; requirements: string; status: string;
-  views: number; ordersCount: number; rating: number; ratingCount: number;
+  moderationHold?: boolean; views: number; ordersCount: number; rating: number; ratingCount: number;
   createdAt: string; updatedAt: string;
 }
 export interface Order {
@@ -173,9 +174,7 @@ export function releaseEscrow(db: DB, order: Order) {
     seller.pendingClearance = Math.round((seller.pendingClearance + sellerNet) * 100) / 100;
     seller.earnings = Math.round((seller.earnings + sellerNet) * 100) / 100;
     db.transactions.unshift({ id: uid(), userId: seller.id, type: "PENDING_EARNING", amount: sellerNet, balanceAfter: seller.balance, description: "Earnings pending clearance", orderId: order.id, createdAt: nowISO() });
-    if (seller.ratingCount >= 50 && seller.rating >= 4.7) seller.sellerLevel = "Top Rated Seller";
-    else if (seller.ratingCount >= 20 && seller.rating >= 4.5) seller.sellerLevel = "Level 2 Seller";
-    else if (seller.ratingCount >= 5 && seller.rating >= 4.5) seller.sellerLevel = "Level 1 Seller";
+    refreshSellerLevel(db, seller);
   }
   notify(db, order.sellerId, "Payment released 💰", `You earned ${sellerNet.toFixed(2)} from a completed order (clears in ${POLICIES.CLEARANCE_DAYS} days).`, "/dashboard");
   notify(db, order.buyerId, "Order completed ✅", "Your order was completed. Funds released from escrow. Please leave a review!", "/orders");

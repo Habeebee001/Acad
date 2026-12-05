@@ -1,3 +1,4 @@
+import { sellerProgress, refreshSellerLevel } from "@/lib/seller-levels";
 import { api } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { loadDB, saveDB, nowISO, uid, addTransaction, withDatabase } from "@/lib/db";
@@ -7,14 +8,20 @@ export const GET = api(async () => {
   const user = await getSessionUser();
   if (user?.role !== "ADMIN") return Response.json({ error: "Admin only" }, { status: 403 });
   const db = loadDB();
-  return Response.json({ suspendedUsers: db.users.filter(x => x.suspended).map(x => ({ id: x.id, name: x.name })), reports: db.reports, auditLogs: db.auditLogs.slice(-100).reverse(), withdrawals: db.withdrawals, mail: { pending: db.outbox.filter(x => x.status !== "SENT").length }, filesAwaitingScan: db.uploads.filter(x => x.status === "PENDING_SCAN").length });
+  return Response.json({ topRatedCandidates: db.users.filter(u => u.role === "SELLER").map(u => ({ id: u.id, name: u.name, ...sellerProgress(db, u) })).filter(u => u.topRatedEligible || u.topRatedApproved), suspendedUsers: db.users.filter(x => x.suspended).map(x => ({ id: x.id, name: x.name })), reports: db.reports, auditLogs: db.auditLogs.slice(-100).reverse(), withdrawals: db.withdrawals, mail: { pending: db.outbox.filter(x => x.status !== "SENT").length }, filesAwaitingScan: db.uploads.filter(x => x.status === "PENDING_SCAN").length });
 });
 const preparePatch = api(async req => {
   const admin = await getSessionUser();
   if (admin?.role !== "ADMIN") return Response.json({ error: "Admin only" }, { status: 403 });
-  const { action, id, reason } = z.object({ action: z.enum(["suspend", "reinstate", "pause_gig", "resolve_report", "approve_withdrawal", "reject_withdrawal"]), id: z.string().min(1).max(150), reason: z.string().trim().min(5).max(2000) }).parse(await req.json());
+  const { action, id, reason } = z.object({ action: z.enum(["suspend", "reinstate", "pause_gig", "resolve_report", "approve_withdrawal", "reject_withdrawal", "approve_top_rated", "revoke_top_rated"]), id: z.string().min(1).max(150), reason: z.string().trim().min(5).max(2000) }).parse(await req.json());
   const db = loadDB();
-  if (["suspend", "reinstate"].includes(action)) {
+  if (["approve_top_rated", "revoke_top_rated"].includes(action)) {
+    const seller = db.users.find(u => u.id === id && u.role === "SELLER");
+    if (!seller) return Response.json({ error: "Seller not found" }, { status: 404 });
+    if (action === "approve_top_rated" && !sellerProgress(db, seller).topRatedEligible) return Response.json({ error: "Seller has not met the Top Rated requirements" }, { status: 409 });
+    seller.topRatedApprovedAt = action === "approve_top_rated" ? nowISO() : null;
+    refreshSellerLevel(db, seller);
+  } else if (["suspend", "reinstate"].includes(action)) {
     const user = db.users.find(x => x.id === id && x.role !== "ADMIN");
     if (!user) return Response.json({ error: "User not found or protected admin" }, { status: 404 });
     user.suspended = action === "suspend"; user.tokenVersion = (user.tokenVersion || 0) + 1;
@@ -22,7 +29,7 @@ const preparePatch = api(async req => {
   } else if (action === "pause_gig") {
     const gig = db.gigs.find(x => x.id === id);
     if (!gig) return Response.json({ error: "Gig not found" }, { status: 404 });
-    gig.status = "PAUSED";
+    gig.status = "PAUSED"; gig.moderationHold = true;
   } else if (action === "resolve_report") {
     const report = db.reports.find(x => x.id === id);
     if (!report) return Response.json({ error: "Report not found" }, { status: 404 });

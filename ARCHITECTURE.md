@@ -41,3 +41,8 @@ Only owners, linked order/message participants and administrators can request sh
 
 ## Moderation
 Reporting, order activity/evidence, admin suspension/reinstatement APIs, gig pausing, dispute decisions, withdrawal review and audit records. Account suspension revokes sessions and pauses listings. Soft removal preserves financial/order history. Institutional integrity enforcement still requires human policy and moderation operations.
+
+## Seller progression and gig limits
+`src/lib/seller-levels.ts` is the shared Acad policy for both UI and server enforcement. Initial caps: New Seller 4, Level 1 10, Level 2 10, Top Rated 30. Metrics use completed/released orders, distinct buyers, completed gross sales (excluding buyer fees), linked reviews and membership age; client-supplied badges and review counts cannot promote a seller. Top Rated requires current eligibility plus an audited admin approval; approval alone cannot override thresholds.
+
+Creation and archive restoration enforce caps inside the same write transaction, including concurrent requests. Active, paused and draft gigs consume slots; archived gigs do not. Archiving is a soft-delete preserving order/review history. Owners manage listings in `/seller`; archived/paused gigs are not publicly viewable. On reevaluation, a downgrade pauses excess active listings without deleting them. Existing over-limit sellers must archive excess listings before creating/reactivating any. Admin moderation holds cannot be removed through seller activation. Reviews, completion, settlement, workspace and creation refresh levels. These are Acad's initial configurable commercial rules, not a claim to reproduce any other service's complete system.

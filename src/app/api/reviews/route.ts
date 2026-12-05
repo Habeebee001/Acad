@@ -1,3 +1,4 @@
+import { refreshSellerLevel } from "@/lib/seller-levels";
 import { reviewSchema } from "@/lib/validation";
 import { api } from "@/lib/api";
 import { NextResponse } from "next/server";
@@ -24,6 +25,7 @@ async function handlePOST(req: Request) {
   const sellerReviews = db.reviews.filter((r) => r.sellerId === order.sellerId);
   const seller = db.users.find((u) => u.id === order.sellerId);
   if (seller) { seller.rating = Math.round((sellerReviews.reduce((s, r) => s + r.rating, 0) / sellerReviews.length) * 10) / 10; seller.ratingCount = sellerReviews.length; }
+  if (seller) refreshSellerLevel(db, seller);
   saveDB();
   return NextResponse.json({ review }, { status: 201 });
 }

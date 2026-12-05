@@ -164,6 +164,27 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
     assert.equal(JSON.parse(withdrawal.rows[0].document).status, 'PROCESSING');
     assert.equal((await request('/api/admin/moderation', 'PATCH', { ...body, action: 'reject_withdrawal' }, admin.cookie)).r.status, 404);
   });
+  await t.test('gig caps are enforced atomically; pausing cannot bypass slots and archives preserve records', async () => {
+    const registered = await request('/api/auth/register', 'POST', { name: 'New Freelancer', email: `seller-${randomUUID()}@acad.test`, password: 'strong-password-123', role: 'SELLER' });
+    const cookie = registered.r.headers.get('set-cookie').split(';')[0];
+    const create = () => request('/api/gigs', 'POST', { ...gig, title: 'I will provide project mentoring and code review' }, cookie);
+    const results = await Promise.all(Array.from({ length: 6 }, create));
+    assert.equal(results.filter(x => x.r.status === 201).length, 4);
+    assert.equal(results.filter(x => x.r.status === 409).length, 2);
+    const first = results.find(x => x.r.status === 201).data.gig;
+    assert.equal((await request(`/api/gigs/${first.id}`, 'PATCH', { status: 'PAUSED' }, cookie)).r.status, 200);
+    assert.equal((await create()).r.status, 409, 'paused gigs still use a slot');
+    assert.equal((await request(`/api/gigs/${first.id}`, 'DELETE', undefined, cookie)).r.status, 200);
+    assert.equal((await request(`/api/gigs/${first.id}`)).r.status, 404);
+    assert.equal((await create()).r.status, 201);
+    assert.equal((await request(`/api/gigs/${first.id}`, 'PATCH', { status: 'ACTIVE' }, cookie)).r.status, 409);
+    assert.equal((await request('/api/users', 'PATCH', { sellerLevel: 'Top Rated Seller' }, cookie)).r.status, 400);
+    const progress = (await request('/api/seller/progress', 'GET', undefined, cookie)).data;
+    assert.equal(progress.level.gigLimit, 4); assert.equal(progress.gigCount, 4);
+    const retained = await db.execute({ sql: 'SELECT id FROM gigs WHERE id=?', args: [first.id] });
+    assert.equal(retained.rows.length, 1, 'archived records must remain');
+    assert.equal((await request('/api/admin/moderation', 'PATCH', { action: 'approve_top_rated', id: registered.data.user.id, reason: 'Check eligibility guard' }, admin.cookie)).r.status, 409);
+  });
   await t.test('encrypted backup restores into an empty database and revokes sessions', async () => {
     const key = randomBytes(32).toString('hex');
     const output = execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/backup.ts'], { env: { ...env, BACKUP_ENCRYPTION_KEY: key } }).toString();

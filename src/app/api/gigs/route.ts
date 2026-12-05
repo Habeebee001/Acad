@@ -1,3 +1,4 @@
+import { refreshSellerLevel } from "@/lib/seller-levels";
 import { gigSchema } from "@/lib/validation";
 import { api } from "@/lib/api";
 import { NextResponse } from "next/server";
@@ -32,6 +33,8 @@ async function handlePOST(req: Request) {
   const body = gigSchema.parse(await req.json());
   if (!body.title || !body.packages?.length) return NextResponse.json({ error: "Title and at least one package required" }, { status: 400 });
   const db = loadDB();
+  const progress = refreshSellerLevel(db, user);
+  if (progress.availableSlots === 0) return NextResponse.json({ error: `Your ${progress.level.name} limit is ${progress.level.gigLimit} gigs. Archive a gig or qualify for a higher level.`, code: "GIG_LIMIT_REACHED", limit: progress.level.gigLimit, gigCount: progress.gigCount }, { status: 409 });
   const t = nowISO();
   const gig = {
     id: uid(), sellerId: user.id, title: body.title, category: body.category || "Assignments",

@@ -43,6 +43,7 @@ export default function Navbar() {
                 <div className=" absolute right-0 mt-2 w-56 card p-2 z-50">
                   <div className="px-3 py-2 border-b"><div className="font-semibold">{user.name}</div><div className="text-xs text-gray-500">{user.role} · {user.email}</div><div className="text-xs text-acad-green font-semibold mt-1">Wallet: ${Number(user.balance).toFixed(2)}</div></div>
                   <Link href="/account-security" className="block px-3 py-2 hover:bg-gray-50 rounded">Account security</Link>
+                  {user.role !== "BUYER" && <Link href="/seller" className="block px-3 py-2 hover:bg-gray-50 rounded">Seller workspace</Link>}
                   <Link href="/profile" className="block px-3 py-2 hover:bg-gray-50 rounded">Profile</Link>
                   <Link href="/dashboard" className="block px-3 py-2 hover:bg-gray-50 rounded">Dashboard</Link>
                   <Link href="/inbox" className="block px-3 py-2 hover:bg-gray-50 rounded">Inbox</Link>
