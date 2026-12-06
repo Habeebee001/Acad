@@ -1,4 +1,5 @@
 "use client";
+import {buyerServiceFee} from "@/lib/pricing";
 import Link from "next/link";
 import UploadFiles from "@/components/UploadFiles";
 import ReportButton from "@/components/ReportButton";
@@ -29,12 +30,12 @@ export default function GigDetail() {
   const pkg = gig.packages[tier] || gig.packages[0];
   const extrasTotal = extras.reduce((s, i) => s + (gig.extras[i]?.price || 0), 0);
   const subtotal = pkg.price + extrasTotal;
-  const serviceFee = Math.max(2, Math.round(subtotal * 0.05 * 100) / 100);
+  const serviceFee = buyerServiceFee(subtotal,data.feePolicy);
   const total = subtotal + serviceFee;
 
   const order = async () => {
     setErr(""); setOk("");
-    const r = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gigId: gig.id, packageTier: tier, extras: extras.map((i) => gig.extras[i]), requirements, requirementFiles }) });
+    const r = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gigId: gig.id, packageTier: tier, extras: extras.map((i) => gig.extras[i]), requirements, requirementFiles,feePolicyVersion:data.feePolicy?.version }) });
     const d = await r.json();
     if (!r.ok) return setErr(d.error || "Order failed");
     setOk(" Order placed! Payment held in escrow. Redirecting to your orders…");
@@ -126,7 +127,7 @@ export default function GigDetail() {
             )}
             <div className="border-t mt-4 pt-4 text-sm space-y-1">
               <div className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></div>
-              <div className="flex justify-between text-gray-500"><span>Service fee (5%)</span><span>{money(serviceFee)}</span></div>
+              <div className="flex justify-between text-gray-500"><span>Service fee ({Number(((data.feePolicy?.buyerRate??0.05)*100).toFixed(2))}%, min {money(data.feePolicy?.buyerMinimum??2)})</span><span>{money(serviceFee)}</span></div>
               <div className="flex justify-between font-extrabold text-base"><span>Total</span><span>{money(total)}</span></div>
             </div>
             <div className="mt-4"><label className="label">Requirements for seller</label><textarea className="input" rows={3} value={requirements} onChange={(e) => setRequirements(e.target.value)} placeholder={gig.requirements || "Describe your assignment/project…"} /></div>

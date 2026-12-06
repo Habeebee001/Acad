@@ -15,7 +15,8 @@ export const POST = api(async req=>{
     else db.authTokens.push({id,attempts:1,resetAt:time+900000});
     saveDB();return Response.json({error:'Password is incorrect'},{status:403});
   }
-  user!.role='ADMIN';user!.tokenVersion=(user!.tokenVersion||0)+1;user!.updatedAt=nowISO();
+  user!.role='ADMIN';user!.isSuperAdmin=true;
+  db.auditLogs.push({id:uid(),action:'super_admin_activated',actorId:user!.id,targetId:user!.id,createdAt:nowISO()});user!.tokenVersion=(user!.tokenVersion||0)+1;user!.updatedAt=nowISO();
   db.auditLogs.push({id:uid(),action:'admin_bootstrap_consumed',actorId:user!.id,targetId:user!.id,createdAt:nowISO()});saveDB();
   return Response.json({message:'Administrator activated. Sign out and sign in again to continue.'});
 });

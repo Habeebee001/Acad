@@ -1,3 +1,4 @@
+import {sellerCommission} from "@/lib/fee-policy";
 import { api } from "@/lib/api";
 import { NextResponse } from "next/server";
 import { loadDB, saveDB, addTransaction, notify, releaseEscrow, uid, nowISO } from "@/lib/db";
@@ -10,10 +11,11 @@ async function handleGET(req: Request) {
   const page = Math.max(0, Math.min(100000, Number(new URL(req.url).searchParams.get("page")) || 0)) | 0;
   const start = page * 30;
   return NextResponse.json({
+    viewer:{id:user.id,name:user.name,email:user.email,isSuperAdmin:user.isSuperAdmin===true},
     page, hasMore: [db.users, db.gigs, db.disputes].some(rows=>rows.length>start+30),
     stats: {
       users: db.users.length, gigs: db.gigs.length, orders: db.orders.length,
-      revenue: db.orders.filter((o) => o.status === "COMPLETED").reduce((s, o) => s + o.serviceFee + (o.price + o.extrasTotal) * 0.2, 0),
+      revenue: db.orders.filter((o) => o.status === "COMPLETED").reduce((s, o) => s + o.serviceFee + sellerCommission(o), 0),
       openDisputes: db.disputes.filter((d) => d.status === "OPEN").length,
     },
     users: db.users.slice(start,start+30).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, balance: u.balance, earnings: u.earnings, rating: u.rating, createdAt: u.createdAt })),

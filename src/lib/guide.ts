@@ -2,22 +2,22 @@ import { z } from "zod";
 import type { DB } from "./db";
 import { discover, discoverySchema } from "./discovery";
 import { buyerServiceFee } from "./pricing";
-export const guideSchema = z.object({ brief:z.string().trim().min(1).max(2000), history:z.array(z.string().trim().min(1).max(2000)).max(10).default([]), budget:z.number().finite().min(5).max(10500).optional(), deliveryDays:z.number().int().min(1).max(180).optional(), language:z.string().trim().max(40).default(""), category:z.string().trim().max(80).default(""), useAI:z.boolean().default(false) }).strict();
+export const guideSchema = z.object({ brief:z.string().trim().min(1).max(2000), history:z.array(z.string().trim().min(1).max(2000)).max(10).default([]), budget:z.number().finite().min(5).max(13000).optional(), deliveryDays:z.number().int().min(1).max(180).optional(), language:z.string().trim().max(40).default(""), category:z.string().trim().max(80).default(""), useAI:z.boolean().default(false) }).strict();
 export type GuideBrief = z.infer<typeof guideSchema>;
 const stop = new Set("a an the i my me need help with for and or to in of on is want would like please project support someone who can this that it academic work".split(" "));
-export function guideCandidates(db: DB, input:GuideBrief) {
+export function guideCandidates(db: DB, input:GuideBrief, policy = {buyerRate:0.05,buyerMinimum:2}) {
  const words=[...new Set(input.brief.toLowerCase().match(/[\p{L}\p{N}+#]+/gu)||[])].filter(w=>w.length>2&&!stop.has(w));
  const pool=discover(db.gigs,db.users,discoverySchema.parse({language:input.language,category:input.category,deliveryDays:input.deliveryDays})).gigs;
  return pool.flatMap(g=>{
   const seller=db.users.find(u=>u.id===g.sellerId)!;
   if(seller.availability==="UNAVAILABLE")return [];
-  const pkg=[...g.packages].filter(p=>(input.deliveryDays===undefined||p.deliveryDays<=input.deliveryDays)&&(input.budget===undefined||p.price+buyerServiceFee(p.price)<=input.budget)).sort((a,b)=>a.price-b.price)[0];
+  const pkg=[...g.packages].filter(p=>(input.deliveryDays===undefined||p.deliveryDays<=input.deliveryDays)&&(input.budget===undefined||p.price+buyerServiceFee(p.price,policy)<=input.budget)).sort((a,b)=>a.price-b.price)[0];
   if(!pkg)return [];
   const text=[g.title,g.description,g.category,g.discipline,...g.tags,...seller.skills,seller.headline||"",seller.bio,...(seller.portfolio||[]).map(p=>`${p.title} ${p.description}`)].join(" ").toLowerCase();
   const terms=words.filter(w=>text.includes(w));if(!terms.length)return [];
   const completed=new Set(db.orders.filter(o=>o.sellerId===seller.id&&o.status==="COMPLETED").map(o=>o.id));
   const reviews=db.reviews.filter(r=>completed.has(r.orderId));
-  return [{id:g.id,title:g.title,sellerId:seller.id,sellerName:seller.name,package:pkg,total:Math.round((pkg.price+buyerServiceFee(pkg.price))*100)/100,fee:buyerServiceFee(pkg.price),terms,score:terms.length,description:g.description.slice(0,1200),expertise:seller.skills.slice(0,12),portfolio:(seller.portfolio||[]).slice(0,3).map(p=>({title:p.title,description:p.description.slice(0,300)})),completedOrders:completed.size,reviewCount:reviews.length,rating:reviews.length?Math.round(reviews.reduce((n,r)=>n+r.rating,0)/reviews.length*10)/10:null,reasons:[`Public service/profile content mentions: ${terms.join(", ")}.`,`Package: ${pkg.deliveryDays} delivery days, ${pkg.revisions} revisions.`,reviews.length?`${reviews.length} review(s) from completed seller orders.`:"No completed-order reviews yet."]}];
+  return [{id:g.id,title:g.title,sellerId:seller.id,sellerName:seller.name,package:pkg,total:Math.round((pkg.price+buyerServiceFee(pkg.price,policy))*100)/100,fee:buyerServiceFee(pkg.price,policy),terms,score:terms.length,description:g.description.slice(0,1200),expertise:seller.skills.slice(0,12),portfolio:(seller.portfolio||[]).slice(0,3).map(p=>({title:p.title,description:p.description.slice(0,300)})),completedOrders:completed.size,reviewCount:reviews.length,rating:reviews.length?Math.round(reviews.reduce((n,r)=>n+r.rating,0)/reviews.length*10)/10:null,reasons:[`Public service/profile content mentions: ${terms.join(", ")}.`,`Package: ${pkg.deliveryDays} delivery days, ${pkg.revisions} revisions.`,reviews.length?`${reviews.length} review(s) from completed seller orders.`:"No completed-order reviews yet."]}];
  }).sort((a,b)=>b.score-a.score||b.reviewCount-a.reviewCount||a.total-b.total).slice(0,8);
 }
 export const guideAIResult = z.object({ ids:z.array(z.string()).max(3) }).strict();
@@ -49,7 +49,7 @@ export async function geminiJSON(task:string, data:unknown, schema:object, fetch
  const text=result.candidates[0].content?.parts?.filter((p:any)=>!p.thought).map((p:any)=>p.text||"").join("");
  return JSON.parse(text||"{}");
 }
-const understandingSchema=z.object({brief:z.string().trim().min(1).max(2000),budget:z.number().finite().min(5).max(10500).nullable(),deliveryDays:z.number().int().min(1).max(180).nullable(),language:z.string().trim().max(40),category:z.string().trim().max(80)}).strict();
+const understandingSchema=z.object({brief:z.string().trim().min(1).max(2000),budget:z.number().finite().min(5).max(13000).nullable(),deliveryDays:z.number().int().min(1).max(180).nullable(),language:z.string().trim().max(40),category:z.string().trim().max(80)}).strict();
 export async function understandWithGemini(input:GuideBrief,fetcher:typeof fetch=fetch,signal?:AbortSignal):Promise<GuideBrief>{
  const value=understandingSchema.parse(await geminiJSON("Summarize the buyer's current needs from their messages in chronological order. Keep earlier subject context; latest corrections replace earlier constraints. Budget is total USD including buyer fee. Missing or explicitly removed numeric constraints are null; missing language/category are empty strings. Do not invent constraints. Focus brief on service topics and relevant skills for keyword retrieval, not generic chat wording. Explicit form fields override inferred constraints.", {messages:[...input.history,input.brief],explicit:{budget:input.budget,deliveryDays:input.deliveryDays,language:input.language,category:input.category}}, {type:"OBJECT",properties:{brief:{type:"STRING"},budget:{type:"NUMBER",nullable:true},deliveryDays:{type:"INTEGER",nullable:true},language:{type:"STRING"},category:{type:"STRING"}},required:["brief","budget","deliveryDays","language","category"]},fetcher,signal));
  return {...input,brief:value.brief,budget:input.budget??value.budget??undefined,deliveryDays:input.deliveryDays??value.deliveryDays??undefined,language:input.language||value.language,category:input.category||value.category};
@@ -62,7 +62,7 @@ export function guidedContext(input:GuideBrief):GuideBrief{
  const messages=[...input.history,input.brief],text=messages.join(" ");
  const last=(pattern:RegExp)=>[...text.matchAll(pattern)].at(-1)?.[1];
  const dollars=last(/\$\s*(\d+(?:\.\d{1,2})?)/g), days=last(/(?:within|in|under)\s+(\d+)\s+days?/gi);
- const parsed=guideSchema.parse({...input,brief:text.slice(-2000),budget:input.budget??(dollars&&Number(dollars)>=5&&Number(dollars)<=10500?Number(dollars):undefined),deliveryDays:input.deliveryDays??(days&&Number(days)>=1&&Number(days)<=180?Number(days):undefined)});
+ const parsed=guideSchema.parse({...input,brief:text.slice(-2000),budget:input.budget??(dollars&&Number(dollars)>=5&&Number(dollars)<=13000?Number(dollars):undefined),deliveryDays:input.deliveryDays??(days&&Number(days)>=1&&Number(days)<=180?Number(days):undefined)});
  return parsed;
 }
 export function guideReply(input:GuideBrief,count:number){

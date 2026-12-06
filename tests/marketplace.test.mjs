@@ -9,7 +9,7 @@ import { createClient } from '@libsql/client';
 // Isolated database, isolated server, no provider network calls.
 test('Acad marketplace integration', { timeout: 120000 }, async t => {
   const file = `${process.cwd()}/data/test-${randomUUID()}.db`;
-  const env = { ...process.env, TURSO_DATABASE_URL: `file:${file}`, TURSO_AUTH_TOKEN: '', ACAD_DEMO: 'true', JWT_SECRET: randomBytes(32).toString('hex'), CRON_SECRET: randomBytes(24).toString('hex'), STRIPE_WEBHOOK_SECRET: randomBytes(24).toString('hex'), STRIPE_SECRET_KEY: '', S3_BUCKET: '', RESEND_API_KEY: '' };
+  const env = { ...process.env, TURSO_DATABASE_URL: `file:${file}`, TURSO_AUTH_TOKEN: '', ACAD_DEMO: 'true', ADMIN_BOOTSTRAP_EMAIL:'admin@acad.test', JWT_SECRET: randomBytes(32).toString('hex'), CRON_SECRET: randomBytes(24).toString('hex'), STRIPE_WEBHOOK_SECRET: randomBytes(24).toString('hex'), STRIPE_SECRET_KEY: '', S3_BUCKET: '', RESEND_API_KEY: '' };
   execFileSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'src/lib/seed.ts'], { env: { ...env, NODE_ENV: 'test' } });
   const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3101', '--hostname', '0.0.0.0'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let logs = '';
@@ -324,6 +324,51 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
     const overview=await request('/api/admin','GET',undefined,admin.cookie);
     assert.ok(overview.data.users.length<=30);assert.equal(overview.data.orders,undefined);
     assert.ok(!JSON.stringify(overview.data).includes('passwordHash'));
+  });
+  await t.test('Super Admin activation, fee authorization and locked checkout commissions',async()=>{
+    assert.equal((await request('/api/admin/control','GET',undefined,buyer.cookie)).r.status,403);
+    assert.equal((await request('/api/admin/control','GET',undefined,admin.cookie)).r.status,403,'ordinary admin cannot access owner controls');
+    assert.equal((await request('/api/admin/owner','POST',{password:'password123'},seller.cookie)).r.status,403);
+    assert.equal((await request('/api/admin/owner','POST',{password:'wrong-password'},admin.cookie)).r.status,403);
+    assert.equal((await request('/api/admin/owner','POST',{password:'password123'},admin.cookie)).r.status,200);
+    assert.equal((await request('/api/admin','GET',undefined,admin.cookie)).r.status,403,'activation revokes prior session');
+    admin.cookie=(await login('admin@acad.test')).cookie;
+    const before=await request('/api/admin/control','GET',undefined,admin.cookie);assert.equal(before.r.status,200);
+    const policy={buyerRate:0.1,buyerMinimum:3,sellerRate:0.3};
+    const change={action:'fees',policy,version:before.data.policy.version,reason:'Adjust marketplace commission for new orders',password:'password123'};
+    assert.equal((await request('/api/admin/control','PATCH',change,seller.cookie)).r.status,403);
+    assert.equal((await request('/api/admin/control','PATCH',{...change,password:'incorrect'},admin.cookie)).r.status,403);
+    const update=await request('/api/admin/control','PATCH',change,admin.cookie);assert.equal(update.r.status,200,JSON.stringify(update.data));
+    assert.equal((await request('/api/admin/control','PATCH',change,admin.cookie)).r.status,409,'stale policy revision is rejected');
+    assert.equal((await request('/api/fees')).data.policy.buyerRate,0.1);
+    const detail=await request(`/api/gigs/${gig.id}`);assert.equal(detail.data.feePolicy.sellerRate,0.3);
+    const body={gigId:gig.id,packageTier:0,requirements:'Please provide a tutoring session on this topic',feePolicyVersion:update.data.policy.version};
+    assert.equal((await request('/api/orders','POST',{...body,feePolicyVersion:'initial'},buyer.cookie)).r.status,409);
+    const placed=await request('/api/orders','POST',body,buyer.cookie);assert.equal(placed.r.status,201,JSON.stringify(placed.data));
+    const checkout=placed.data.order;assert.equal(checkout.sellerCommissionRate,0.3);assert.equal(checkout.serviceFee,Math.max(3,Math.round(checkout.price*0.1*100)/100));
+    const changed=await request('/api/admin/control','PATCH',{...change,policy:{...policy,sellerRate:0.4},version:update.data.policy.version},admin.cookie);assert.equal(changed.r.status,200);
+    const stored=await db.execute({sql:'SELECT document FROM orders WHERE id=?',args:[checkout.id]});assert.equal(JSON.parse(stored.rows[0].document).sellerCommissionRate,0.3);
+    assert.equal((await request('/api/admin/control','PATCH',{action:'access',email:'admin@acad.test',role:'BUYER',password:'password123',reason:'Attempt to remove main owner access'},admin.cookie)).r.status,409);
+    const edit={title:'I will provide updated research tutoring and mentoring',packages:gig.packages.map(p=>({...p,price:p.price+5})),images:[]};
+    assert.equal((await request(`/api/gigs/${gig.id}`,'PATCH',edit,buyer.cookie)).r.status,403);
+    assert.equal((await request(`/api/gigs/${gig.id}`,'PATCH',edit,seller.cookie)).r.status,200);
+    const still=await db.execute({sql:'SELECT document FROM orders WHERE id=?',args:[checkout.id]});assert.equal(JSON.parse(still.rows[0].document).price,checkout.price,'editing a listing must not reprice existing orders');
+    assert.equal((await request(`/api/orders/${checkout.id}`,'PATCH',{action:'deliver',note:'Tutoring delivery complete'},seller.cookie)).r.status,200);
+    assert.equal((await request(`/api/orders/${checkout.id}`,'PATCH',{action:'complete'},buyer.cookie)).r.status,200);
+    const earnings=await db.execute({sql:'SELECT document FROM transactions'});
+    const earned=earnings.rows.map(r=>JSON.parse(r.document)).find(r=>r.orderId===checkout.id&&r.type==='PENDING_EARNING');
+    assert.equal(earned.amount,Math.round((checkout.price-checkout.sellerCommission)*100)/100,'release uses 30% checkout commission, not the current 40%');
+    const delegateEmail=`delegate-${randomUUID()}@acad.test`;
+    await request('/api/auth/register','POST',{name:'Delegated Operator',email:delegateEmail,password:'strong-password-123',role:'BUYER'});
+    const grant={action:'access',email:delegateEmail,role:'ADMIN',password:'password123',reason:'Assign operational administrator responsibility'};
+    assert.equal((await request('/api/admin/control','PATCH',grant,admin.cookie)).r.status,200);
+    const signed=await request('/api/auth/login','POST',{email:delegateEmail,password:'strong-password-123'});
+    const delegatedCookie=signed.r.headers.get('set-cookie').split(';')[0];
+    assert.equal((await request('/api/admin','GET',undefined,delegatedCookie)).r.status,200);
+    assert.equal((await request('/api/admin/control','GET',undefined,delegatedCookie)).r.status,403);
+    assert.equal((await request('/api/admin/control','PATCH',{...grant,role:'BUYER'},admin.cookie)).r.status,200);
+    assert.equal((await request('/api/admin','GET',undefined,delegatedCookie)).r.status,403,'revoked delegate session is invalidated');
+
   });
   await t.test('encrypted backup restores into an empty database and revokes sessions', async () => {
     const key = randomBytes(32).toString('hex');

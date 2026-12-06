@@ -1,4 +1,5 @@
 "use client";
+import SuperAdminPanel from "@/components/SuperAdminPanel";
 import AdminSetup from "@/components/AdminSetup";
 import StorageCheck from "@/components/StorageCheck";
 import ModerationPanel from "@/components/ModerationPanel";
@@ -20,6 +21,7 @@ export default function Admin() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
       <h1 className="text-3xl font-extrabold">Admin Panel </h1>
+      <SuperAdminPanel superAdmin={data.viewer?.isSuperAdmin===true}/>
       <StorageCheck />
       {msg && <div className="mt-4 bg-green-50 rounded p-3 text-sm">{msg}</div>}
       <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-8">

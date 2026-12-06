@@ -1,3 +1,4 @@
+import {currentFeePolicy} from "@/lib/fee-policy";
 import { requireApprovedImages } from "@/lib/gig-publishing";
 import { refreshSellerLevel } from "@/lib/seller-levels";
 import { z } from "zod";
@@ -16,7 +17,7 @@ async function handleGET(_req: Request, context: { params: Promise<{ id: string 
   const seller = db.users.find((u) => u.id === gig.sellerId);
   const reviews = db.reviews.filter((r) => r.gigId === gig.id).map((r) => ({ ...r, buyer: db.users.filter((u) => u.id === r.buyerId).map((u) => ({ id: u.id, name: u.name }))[0] }));
   const sellerGigs = db.gigs.filter((g) => g.sellerId === gig.sellerId && g.id !== gig.id && g.status === "ACTIVE").slice(0, 3);
-  return NextResponse.json({ gig, seller: seller ? { id: seller.id, name: seller.name, username: seller.username, bio: seller.bio, country: seller.country, languages: seller.languages, skills: seller.skills, sellerLevel: seller.sellerLevel, rating: seller.rating, ratingCount: seller.ratingCount, isOnline: seller.isOnline, isVerified: seller.isVerified, memberSince: seller.memberSince } : null, reviews, sellerGigs });
+  return NextResponse.json({ gig, feePolicy:currentFeePolicy(db), seller: seller ? { id: seller.id, name: seller.name, username: seller.username, bio: seller.bio, country: seller.country, languages: seller.languages, skills: seller.skills, sellerLevel: seller.sellerLevel, rating: seller.rating, ratingCount: seller.ratingCount, isOnline: seller.isOnline, isVerified: seller.isVerified, memberSince: seller.memberSince } : null, reviews, sellerGigs });
 }
 
 async function handlePATCH(req: Request, context: { params: Promise<{ id: string }> }) {

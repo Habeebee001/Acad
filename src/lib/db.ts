@@ -1,3 +1,4 @@
+import { sellerCommission } from "./fee-policy";
 // Turso/libSQL repository: indexed document tables with atomic request transactions.
 import crypto from "crypto";
 import { cleanDatabaseSetting } from "./database-config";
@@ -16,7 +17,7 @@ export type OrderStatus =
 
 export interface User {
   id: string; email: string; passwordHash: string; name: string; username: string;
-  role: Role; avatar: string; bio: string; country: string; languages: string[];
+  role: Role; isSuperAdmin?: boolean; avatar: string; bio: string; country: string; languages: string[];
   coverUsage?: { day: string; calls: number };
   guideUsage?: { day: string; calls: number };
   headline?: string; availability?: "AVAILABLE" | "LIMITED" | "UNAVAILABLE";
@@ -38,7 +39,7 @@ export interface Gig {
 export interface Order {
   id: string; gigId: string; buyerId: string; sellerId: string;
   customOfferId?: string; customScope?: string; customDeliveryDays?: number; packageTier: number; packageName: string; price: number; extrasTotal: number;
-  serviceFee: number; total: number; status: OrderStatus; requirements: string;
+  feePolicyVersion?: string; sellerCommissionRate?: number; sellerCommission?: number; buyerFeeRate?: number; buyerFeeMinimum?: number; serviceFee: number; total: number; status: OrderStatus; requirements: string;
   dueDate: string; deliveredAt: string | null; completedAt: string | null;
   revisionsUsed: number; revisionsAllowed: number; deliveryFiles: string[];
   deliveryNote: string; escrowStatus: string; autoCompleteAt: string | null;
@@ -180,7 +181,7 @@ export function addTransaction(db: DB, userId: string, type: string, amount: num
 export function releaseEscrow(db: DB, order: Order) {
   if (db.transactions.some(x => x.orderId === order.id && ["PENDING_EARNING", "EARNING"].includes(x.type))) return;
   const sellerGross = order.price + order.extrasTotal;
-  const fee = Math.round(sellerGross * POLICIES.SELLER_FEE_RATE * 100) / 100;
+  const fee = sellerCommission(order);
   const sellerNet = Math.round((sellerGross - fee) * 100) / 100;
   const seller = db.users.find((u) => u.id === order.sellerId);
   if (seller) {

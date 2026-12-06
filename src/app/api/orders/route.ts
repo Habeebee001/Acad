@@ -26,7 +26,7 @@ async function handleGET() {
 async function handlePOST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Login required" }, { status: 401 });
-  const { gigId, packageTier, extras, requirements, requirementFiles } = orderSchema.parse(await req.json());
+  const { gigId, packageTier, extras, requirements, requirementFiles, feePolicyVersion } = orderSchema.parse(await req.json());
   const db = loadDB();
   const gig = db.gigs.find((g) => g.id === gigId);
   if (!gig) return NextResponse.json({ error: "Gig not found" }, { status: 404 });
@@ -37,7 +37,7 @@ async function handlePOST(req: Request) {
   if (!Array.isArray(extras) || extras.some((e: any) => !gig.extras.some((x) => x.name === e.name && x.price === e.price))) return NextResponse.json({ error: "Invalid extras" }, { status: 400 });
   const extrasTotal = extras.reduce((s: number, e: any) => s + e.price, 0);
   if (new Set(extras.map(e => e.name)).size !== extras.length) return NextResponse.json({ error: "Duplicate extras" }, { status: 400 });
-  const order = placeOrder(user, gig, { name: pkg.name, price: pkg.price, extrasTotal, deliveryDays: pkg.deliveryDays, revisions: pkg.revisions, packageTier, requirements: requirements || gig.requirements, files: requirementFiles });
+  const order = placeOrder(user, gig, { name: pkg.name, price: pkg.price, extrasTotal, deliveryDays: pkg.deliveryDays, revisions: pkg.revisions, packageTier, requirements: requirements || gig.requirements, files: requirementFiles, feePolicyVersion });
   return NextResponse.json({ order }, { status: 201 });
 }
 
