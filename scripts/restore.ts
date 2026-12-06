@@ -14,6 +14,7 @@ async function main() {
   await withDatabase(async () => {
     const db = loadDB();
     if (collections.some(table => db[table].length)) throw new Error("Restore only to an empty database; never overwrite a live database");
+    if (input.offers === undefined) input.offers = []; // Snapshots made before custom offers were introduced.
     for (const table of collections) { if (!Array.isArray(input[table])) throw new Error(`Missing collection ${table}`); (db[table] as any[]) = input[table]; }
     // Invalidate all existing sessions after recovery.
     db.users.forEach(u => u.tokenVersion = (u.tokenVersion || 0) + 1);

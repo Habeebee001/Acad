@@ -50,6 +50,7 @@ export default function Orders() {
                   <Link href={`/gigs/${o.gigId}`} className="font-bold hover:text-acad-green">{o.gig?.title || "Order"}</Link>
                   <div className="text-sm text-gray-500 mt-1">{o.packageName} package · {isBuyer ? `Seller: ${o.seller?.name}` : `Buyer: ${o.buyer?.name}`} · Due {fmtDate(o.dueDate)}</div>
                   <div className="text-sm mt-1">Total: <b>{money(o.total)}</b> (incl. {money(o.serviceFee)} service fee) · Escrow: <b>{o.escrowStatus}</b> · Revisions: {o.revisionsUsed}/{o.revisionsAllowed}</div>
+                  {o.customOfferId && <div className="text-sm border border-green-200 bg-green-50 rounded p-3 mt-3"><b>Agreed custom scope</b><p className="whitespace-pre-wrap mt-1">{o.customScope}</p><p className="text-xs mt-2">{o.customDeliveryDays} delivery days · {o.revisionsAllowed} revisions · {money(o.price)} before buyer fees</p></div>}
                   {o.requirements && <div className="text-sm bg-gray-50 rounded p-3 mt-3"><b>Requirements:</b> {o.requirements}</div>}
                   {o.deliveryNote && <div className="text-sm bg-green-50 rounded p-3 mt-2"><b>Delivery note:</b> {o.deliveryNote} {o.deliveryFiles?.length > 0 && <span>· See shared files below.</span>}</div>}
                 </div>

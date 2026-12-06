@@ -1,5 +1,7 @@
 // Turso/libSQL repository: indexed document tables with atomic request transactions.
 import crypto from "crypto";
+import { BUYER_SERVICE_FEE_RATE, BUYER_SERVICE_FEE_MIN } from "./pricing";
+export { buyerServiceFee } from "./pricing";
 import { refreshSellerLevel } from "./seller-levels";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createClient, type Client, type InStatement } from "@libsql/client";
@@ -30,7 +32,7 @@ export interface Gig {
 }
 export interface Order {
   id: string; gigId: string; buyerId: string; sellerId: string;
-  packageTier: number; packageName: string; price: number; extrasTotal: number;
+  customOfferId?: string; customScope?: string; customDeliveryDays?: number; packageTier: number; packageName: string; price: number; extrasTotal: number;
   serviceFee: number; total: number; status: OrderStatus; requirements: string;
   dueDate: string; deliveredAt: string | null; completedAt: string | null;
   revisionsUsed: number; revisionsAllowed: number; deliveryFiles: string[];
@@ -44,7 +46,7 @@ export interface Conversation {
 export interface Message {
   id: string; conversationId: string; senderId: string; receiverId: string;
   gigId: string | null; orderId: string | null; body: string; attachment: string;
-  isRead: boolean; createdAt: string;
+  offerId?: string; isRead: boolean; createdAt: string;
 }
 export interface Review {
   id: string; orderId: string; gigId: string; buyerId: string; sellerId: string;
@@ -70,9 +72,15 @@ export interface DB {
   favorites: Favorite[]; disputes: Dispute[]; notifications: Notification[];
 }
 
+export interface CustomOffer {
+  id: string; requestId: string; conversationId: string; gigId: string; sellerId: string; buyerId: string;
+  title: string; scope: string; price: number; deliveryDays: number; revisions: number;
+  expiresAt: string; createdAt: string; updatedAt: string;
+  status: "OPEN" | "ACCEPTED" | "DECLINED" | "WITHDRAWN" | "EXPIRED"; orderId: string | null;
+}
 export interface RecordEntry { id: string; [key: string]: any }
-export const collections = ["users", "gigs", "orders", "conversations", "messages", "reviews", "transactions", "favorites", "disputes", "notifications", "authTokens", "uploads", "orderEvents", "reports", "auditLogs", "outbox", "paymentEvents", "paymentIntents", "withdrawals", "rateLimits"] as const;
-export type Store = DB & Record<"authTokens" | "uploads" | "orderEvents" | "reports" | "auditLogs" | "outbox" | "paymentEvents" | "paymentIntents" | "withdrawals" | "rateLimits", RecordEntry[]>;
+export const collections = ["users", "gigs", "orders", "conversations", "messages", "reviews", "transactions", "favorites", "disputes", "notifications", "authTokens", "uploads", "orderEvents", "reports", "auditLogs", "outbox", "paymentEvents", "paymentIntents", "withdrawals", "rateLimits", "offers"] as const;
+export type Store = DB & { offers: CustomOffer[] } & Record<"authTokens" | "uploads" | "orderEvents" | "reports" | "auditLogs" | "outbox" | "paymentEvents" | "paymentIntents" | "withdrawals" | "rateLimits", RecordEntry[]>;
 const context = new AsyncLocalStorage<{ db: Store; dirty: boolean }>();
 let client: Client;
 export function database() {
@@ -87,8 +95,10 @@ export function database() {
 let initialized: Promise<void> | undefined;
 export function migrate() {
   return initialized ||= (async () => {
-    const sql = fs.readFileSync(path.join(process.cwd(), "migrations", "001_initial.sql"), "utf8");
-    await database().executeMultiple(sql);
+    const folder = path.join(process.cwd(), "migrations");
+    for (const file of fs.readdirSync(folder).filter(name => /^\d+.*\.sql$/.test(name)).sort()) {
+      await database().executeMultiple(fs.readFileSync(path.join(folder, file), "utf8"));
+    }
   })();
 }
 export function loadDB(): Store {
@@ -139,16 +149,13 @@ export const nowISO = () => new Date().toISOString();
 // ---- Acad policy constants (see /policies) ----
 export const POLICIES = {
   SELLER_FEE_RATE: 0.20,          // 20% platform fee deducted from seller on completion
-  BUYER_SERVICE_FEE_RATE: 0.05,   // 5% buyer service fee (min $2)
-  BUYER_SERVICE_FEE_MIN: 2,
+  BUYER_SERVICE_FEE_RATE,   // 5% buyer service fee (min $2)
+  BUYER_SERVICE_FEE_MIN,
   AUTO_COMPLETE_DAYS: 3,          // order auto-completes 3 days after delivery if buyer inactive
   CLEARANCE_DAYS: 14,             // seller funds clear 14 days after completion
   MAX_REVISIONS_DEFAULT: 2,
 };
 
-export function buyerServiceFee(subtotal: number) {
-  return Math.max(POLICIES.BUYER_SERVICE_FEE_MIN, Math.round(subtotal * POLICIES.BUYER_SERVICE_FEE_RATE * 100) / 100);
-}
 
 export function notify(db: DB, userId: string, title: string, body: string, link = "/dashboard") {
   const id = uid();

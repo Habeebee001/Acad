@@ -28,3 +28,6 @@ Integration tests start a separate application server on port 3101 and use a dis
 See [DEPLOYMENT.md](DEPLOYMENT.md) for Turso, provider configuration, workers, scheduled jobs and launch gates. See [ARCHITECTURE.md](ARCHITECTURE.md) for persistence and transaction trade-offs.
 
 **Status:** implemented and tested locally; not deployed or certified production-ready. Real-provider flows require credentials, supported-country checks, staging tests, reconciliation, legal review and operational setup. Production mode disables demo top-ups and welcome balances.
+
+## Custom offers in the inbox
+Sellers can send a fixed-scope quote for an active gig from an existing conversation. Quotes include price, delivery days, revisions and expiry. Buyers may accept or decline; sellers may withdraw an open quote. Acceptance creates a normal order using the agreed terms and reserves available wallet credit, with replay/double-spend protection. Live payment collection remains a separate, pending provider setup.

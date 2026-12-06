@@ -1,11 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import CustomOffers from "@/components/CustomOffers";
 import UploadFiles from "@/components/UploadFiles";
 import ReportButton from "@/components/ReportButton";
 import Link from "next/link";
 import { timeAgo } from "@/lib/utils";
 
 export default function Inbox() {
+  const activeId = useRef<string | null>(null);
+  const [offers, setOffers] = useState<any[]>([]);
   const [convs, setConvs] = useState<any[]>([]);
   const [active, setActive] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
@@ -18,21 +21,23 @@ export default function Inbox() {
   useEffect(() => { const t = setInterval(loadConvs, 5000); return () => clearInterval(t); }, []);
 
   const open = (c: any) => {
+    if (activeId.current !== c.id) { setMessages([]); setOffers([]); }
+    activeId.current = c.id;
     setActive(c);
-    fetch(`/api/conversations/${c.id}`).then((r) => r.json()).then((d) => { setMessages(d.messages || []); loadConvs(); });
+    fetch(`/api/conversations/${c.id}`).then((r) => r.json()).then((d) => { if (activeId.current === c.id) { setMessages(d.messages || []); setOffers(d.offers || []); } loadConvs(); });
   };
 
   useEffect(() => {
-    const refresh = () => { loadConvs(); if (active) fetch(`/api/conversations/${active.id}`).then(r => r.json()).then(d => setMessages(d.messages || [])); };
+    const refresh = () => { loadConvs(); if (active) fetch(`/api/conversations/${active.id}`).then(r => r.json()).then(d => { if (activeId.current === active.id) { setMessages(d.messages || []); setOffers(d.offers || []); } }); };
     window.addEventListener("acad:update", refresh);
     const timer = setInterval(refresh, 10000);
     return () => { window.removeEventListener("acad:update", refresh); clearInterval(timer); };
   }, [active?.id]);
 
   const send = async () => {
-    if (!body.trim() || !active) return;
+    if (!body.trim() || !active || !user) return;
     const otherId = active.buyerId === user.id ? active.sellerId : active.buyerId;
-    const r = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ receiverId: otherId, gigId: active.gigId, orderId: active.orderId, body, attachment: attachments[0] }) });
+    const r = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: active.id, receiverId: otherId, gigId: active.gigId, orderId: active.orderId, body, attachment: attachments[0] }) });
     if (r.ok) { setBody(""); open(active); }
   };
 
@@ -55,6 +60,7 @@ export default function Inbox() {
           {!active ? <div className="flex-1 flex items-center justify-center text-gray-400">Select a conversation</div> : (
             <>
               <div className="p-4 border-b"><b>{active.other?.name || "Chat"}</b> {active.gig && <Link href={`/gigs/${active.gigId}`} className="text-acad-green text-sm ml-2">{active.gig.title}</Link>}</div>
+              {user && <CustomOffers key={active.id} conversation={active} user={user} offers={offers} refresh={() => open(active)} />}
               <div className="flex-1 p-4 space-y-3 overflow-auto">
                 {messages.map((m) => (
                   <div key={m.id} className={`flex ${m.senderId === user?.id ? "justify-end" : "justify-start"}`}>

@@ -24,27 +24,31 @@ async function handleGET() {
 async function handlePOST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Login required" }, { status: 401 });
-  const { receiverId, gigId, orderId, body, attachment } = messageSchema.parse(await req.json());
+  const { receiverId, conversationId, gigId, orderId, body, attachment } = messageSchema.parse(await req.json());
   if (!receiverId || !body) return NextResponse.json({ error: "Receiver and message required" }, { status: 400 });
   if (receiverId === user.id) return NextResponse.json({ error: "Cannot message yourself" }, { status: 400 });
   const db = loadDB();
   if (!db.users.some(u => u.id === receiverId && !u.suspended)) return NextResponse.json({ error: "Recipient unavailable" }, { status: 404 });
-  const isBuyerSide = true; // determine by roles: buyerId is the BUYER participant
-  // Find existing conversation between the two users for this gig/order
-  let conv = db.conversations.find((c) =>
-    ((c.buyerId === user.id && c.sellerId === receiverId) || (c.buyerId === receiverId && c.sellerId === user.id)) &&
-    (!gigId || c.gigId === gigId)
-  );
+  const participantsMatch = (c: { buyerId: string; sellerId: string }) =>
+    (c.buyerId === user.id && c.sellerId === receiverId) || (c.buyerId === receiverId && c.sellerId === user.id);
+  let conv = conversationId ? db.conversations.find(c => c.id === conversationId && participantsMatch(c)) : undefined;
+  if (conversationId && !conv) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+  const gig = gigId ? db.gigs.find(g => g.id === gigId) : null;
+  const order = orderId ? db.orders.find(o => o.id === orderId) : null;
+  if (gigId && (!gig || ![user.id, receiverId].includes(gig.sellerId))) return NextResponse.json({ error: "Invalid conversation service" }, { status: 400 });
+  if (orderId && (!order || !participantsMatch(order) || (gigId && order.gigId !== gigId))) return NextResponse.json({ error: "Invalid conversation order" }, { status: 403 });
+  if (conv && ((gigId && conv.gigId !== gigId) || (orderId && conv.orderId !== orderId))) return NextResponse.json({ error: "Conversation context mismatch" }, { status: 400 });
+  if (!conv) conv = db.conversations.find(c => participantsMatch(c) && c.gigId === (gigId || null) && c.orderId === (orderId || null));
   const t = nowISO();
   if (!conv) {
-    // buyer is whoever has BUYER role, else current user
-    const receiver = db.users.find((u) => u.id === receiverId);
-    const buyerId = user.role === "BUYER" || receiver?.role === "SELLER" ? user.id : receiverId;
+    if (gig && gig.status !== "ACTIVE") return NextResponse.json({ error: "Service unavailable" }, { status: 409 });
+    const receiver = db.users.find(u => u.id === receiverId)!;
+    const buyerId = order ? order.buyerId : gig ? (gig.sellerId === user.id ? receiverId : user.id) : user.role === "BUYER" || receiver.role === "SELLER" ? user.id : receiverId;
     const sellerId = buyerId === user.id ? receiverId : user.id;
     conv = { id: uid(), buyerId, sellerId, gigId: gigId || null, orderId: orderId || null, lastMessage: body, lastAt: t, unreadBuyer: 0, unreadSeller: 0, createdAt: t };
     db.conversations.push(conv);
   }
-  const msg = { id: uid(), conversationId: conv.id, senderId: user.id, receiverId, gigId: gigId || null, orderId: orderId || null, body, attachment: attachment || "", isRead: false, createdAt: t };
+  const msg = { id: uid(), conversationId: conv.id, senderId: user.id, receiverId, gigId: conv.gigId, orderId: conv.orderId, body, attachment: attachment || "", isRead: false, createdAt: t };
   if (attachment) { requireOwnedFiles([attachment], user.id); const file = db.uploads.find(x => x.id === attachment)!; file.messageId = msg.id; }
   db.messages.push(msg);
   conv.lastMessage = body; conv.lastAt = t;

@@ -1,3 +1,4 @@
+import { expireOffer } from "@/lib/offers";
 import { api } from "@/lib/api";
 import { NextResponse } from "next/server";
 import { loadDB, saveDB } from "@/lib/db";
@@ -20,7 +21,8 @@ async function handleGET(_req: Request, context: { params: Promise<{ id: string 
   const other = participant ? { id: participant.id, name: participant.name } : null;
   const gig = conv.gigId ? db.gigs.find((g) => g.id === conv.gigId) : null;
   const order = conv.orderId ? db.orders.find((o) => o.id === conv.orderId) : null;
-  return NextResponse.json({ conversation: conv, messages, other, gig, order });
+  const offers = db.offers.filter(o => o.conversationId === conv.id).map(expireOffer);
+  return NextResponse.json({ conversation: conv, messages, other, gig, order, offers });
 }
 
 export const GET = api(handleGET);
