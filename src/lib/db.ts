@@ -1,5 +1,6 @@
 // Turso/libSQL repository: indexed document tables with atomic request transactions.
 import crypto from "crypto";
+import { cleanDatabaseSetting } from "./database-config";
 import { BUYER_SERVICE_FEE_RATE, BUYER_SERVICE_FEE_MIN } from "./pricing";
 export { buyerServiceFee } from "./pricing";
 import { refreshSellerLevel } from "./seller-levels";
@@ -89,9 +90,9 @@ let client: Client;
 export function database() {
   if (!client) {
     if (process.env.NODE_ENV === "production" && !process.env.TURSO_DATABASE_URL && process.env.ACAD_DEMO !== "true") throw new Error("TURSO_DATABASE_URL is required");
-    const url = process.env.TURSO_DATABASE_URL || "file:data/acad.db";
+    const url = cleanDatabaseSetting(process.env.TURSO_DATABASE_URL) || "file:data/acad.db";
     if (url.startsWith("file:")) fs.mkdirSync(path.join(process.cwd(), "data"), { recursive: true });
-    client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
+    client = createClient({ url, authToken: cleanDatabaseSetting(process.env.TURSO_AUTH_TOKEN) || undefined });
   }
   return client;
 }

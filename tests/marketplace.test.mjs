@@ -38,6 +38,7 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
   const gig = listing.gigs.find(g => g.sellerId === seller.user.id);
   await t.test('health and access controls', async () => {
     assert.equal((await request('/api/health')).r.status, 200);
+    const status=await request('/api/status'); assert.equal(status.r.status,200); assert.equal(status.data.ready,true);
     assert.equal((await request('/api/orders')).r.status, 401);
     assert.equal((await request('/api/admin', 'GET', undefined, buyer.cookie)).r.status, 403);
     assert.equal((await request('/api/users', 'PATCH', { role: 'ADMIN' }, buyer.cookie)).r.status, 400);
