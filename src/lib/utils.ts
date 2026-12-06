@@ -12,14 +12,14 @@ export const initials = (name: string) => name.split(" ").map((w) => w[0]).slice
 export const stars = (rating: number) => "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating));
 
 export const CATEGORIES = [
-  { name: "Assignments", icon: "📝", subs: ["Essay Writing", "Homework Help", "Case Studies", "Lab Reports", "Presentations"] },
-  { name: "Projects", icon: "💻", subs: ["Software Projects", "Final Year Projects", "Mobile Apps", "Web Apps", "AI / ML Projects"] },
-  { name: "Research & Thesis", icon: "🔬", subs: ["Thesis Writing", "Dissertation", "Literature Review", "Data Analysis", "Research Proposals"] },
-  { name: "Design & Media", icon: "🎨", subs: ["Posters & Flyers", "Presentations Design", "Infographics", "Video Editing"] },
-  { name: "Business & Finance", icon: "📊", subs: ["Business Plans", "Financial Models", "Marketing Plans", "Accounting"] },
-  { name: "Engineering", icon: "⚙️", subs: ["CAD Design", "Circuit Design", "Simulations", "Technical Drawings"] },
-  { name: "Medicine & Health", icon: "🩺", subs: ["Case Reports", "Research Papers", "Health Projects"] },
-  { name: "Law & Social Sciences", icon: "⚖️", subs: ["Legal Essays", "Memos", "Sociology Projects", "Psychology"] },
+  { name: "Assignments", subs: ["Essay Writing", "Homework Help", "Case Studies", "Lab Reports", "Presentations"] },
+  { name: "Projects", subs: ["Software Projects", "Final Year Projects", "Mobile Apps", "Web Apps", "AI / ML Projects"] },
+  { name: "Research & Thesis", subs: ["Thesis Writing", "Dissertation", "Literature Review", "Data Analysis", "Research Proposals"] },
+  { name: "Design & Media", subs: ["Posters & Flyers", "Presentations Design", "Infographics", "Video Editing"] },
+  { name: "Business & Finance", subs: ["Business Plans", "Financial Models", "Marketing Plans", "Accounting"] },
+  { name: "Engineering", subs: ["CAD Design", "Circuit Design", "Simulations", "Technical Drawings"] },
+  { name: "Medicine & Health", subs: ["Case Reports", "Research Papers", "Health Projects"] },
+  { name: "Law & Social Sciences", subs: ["Legal Essays", "Memos", "Sociology Projects", "Psychology"] },
 ];
 
 export const DISCIPLINES = [

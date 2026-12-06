@@ -36,7 +36,7 @@ export default function GigDetail() {
     const r = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gigId: gig.id, packageTier: tier, extras: extras.map((i) => gig.extras[i]), requirements, requirementFiles }) });
     const d = await r.json();
     if (!r.ok) return setErr(d.error || "Order failed");
-    setOk("✅ Order placed! Payment held in escrow. Redirecting to your orders…");
+    setOk(" Order placed! Payment held in escrow. Redirecting to your orders…");
     setTimeout(() => router.push("/orders"), 1200);
   };
 
@@ -44,13 +44,13 @@ export default function GigDetail() {
     if (!user) return router.push("/login");
     if (!msg.trim()) return setErr("Write a message first");
     const r = await fetch("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ receiverId: seller.id, gigId: gig.id, body: msg }) });
-    if (r.ok) { setOk("✅ Message sent! Check your inbox."); setMsg(""); }
+    if (r.ok) { setOk(" Message sent! Check your inbox."); setMsg(""); }
     else setErr("Failed to send message");
   };
 
   const fav = async () => {
     const r = await fetch("/api/favorites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gigId: gig.id }) });
-    const d = await r.json(); setOk(d.favorited ? "❤️ Added to favorites" : "Removed from favorites");
+    const d = await r.json(); setOk(d.favorited ? " Added to favorites" : "Removed from favorites");
   };
 
   return (
@@ -61,7 +61,7 @@ export default function GigDetail() {
           <h1 className="text-3xl font-extrabold leading-tight">{gig.title}</h1>
           <div className="flex items-center gap-3 mt-4">
             <span className="w-10 h-10 rounded-full bg-acad-green text-white flex items-center justify-center font-bold">{seller?.name?.[0]}</span>
-            <div><b>{seller?.name}</b> <span className="badge bg-green-50 text-acad-green">{seller?.sellerLevel}</span><div className="text-xs text-gray-500">{seller?.isOnline ? "🟢 Online" : "⚪ Offline"} · {seller?.country} · Member since {fmtDate(seller?.memberSince)}</div></div>
+            <div><b>{seller?.name}</b> <span className="badge bg-green-50 text-acad-green">{seller?.sellerLevel}</span><div className="text-xs text-gray-500">{seller?.isOnline ? " Online" : " Offline"} · {seller?.country} · Member since {fmtDate(seller?.memberSince)}</div></div>
             <span className="ml-auto text-sm"><span style={{ color: "#f5b301" }}>{stars(gig.rating || 0)}</span> <b>{gig.rating || "New"}</b> ({gig.ratingCount || 0} reviews)</span>
           </div>
 
@@ -110,9 +110,9 @@ export default function GigDetail() {
               <div className="flex justify-between items-center"><span className="text-sm text-gray-500">{pkg.name} package</span><span className="text-2xl font-extrabold">{money(pkg.price)}</span></div>
               <p className="text-sm text-gray-600 mt-2">{pkg.features?.join(" · ")}</p>
               <ul className="text-sm mt-3 space-y-1">
-                <li>⏱ Delivery in <b>{pkg.deliveryDays} days</b></li>
-                <li>🔄 <b>{pkg.revisions}</b> revisions included</li>
-                <li>🔒 Escrow-protected payment</li>
+                <li> Delivery in <b>{pkg.deliveryDays} days</b></li>
+                <li> <b>{pkg.revisions}</b> revisions included</li>
+                <li> Escrow-protected payment</li>
               </ul>
             </div>
             {gig.extras?.length > 0 && (
@@ -133,11 +133,11 @@ export default function GigDetail() {
             {err && <div className="mt-3 bg-red-50 text-red-700 text-sm rounded-lg p-3">{err}</div>}
             {ok && <div className="mt-3 bg-green-50 text-green-700 text-sm rounded-lg p-3">{ok}</div>}
             <button onClick={order} className="btn-green w-full mt-4">Continue · {money(total)}</button>
-            <button onClick={contact} className="btn-outline w-full mt-2">💬 Contact seller</button>
+            <button onClick={contact} className="btn-outline w-full mt-2"> Contact seller</button>
             <ReportButton targetId={gig.id} targetType="gig" />
-            <button onClick={fav} className="w-full mt-2 text-sm text-gray-500 hover:text-red-500">❤️ Save to favorites</button>
+            <button onClick={fav} className="w-full mt-2 text-sm text-gray-500 hover:text-red-500"> Save to favorites</button>
             <textarea className="input mt-3" rows={2} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ask the seller a question…" />
-            <p className="text-xs text-gray-400 mt-3 text-center">🔒 Simulated escrow · cancellation rules apply · See <a href="/policies" className="underline">policies</a></p>
+            <p className="text-xs text-gray-400 mt-3 text-center"> Simulated escrow · cancellation rules apply · See <a href="/policies" className="underline">policies</a></p>
           </div>
         </div>
       </div>

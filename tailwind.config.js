@@ -4,7 +4,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        acad: { green: "#1dbf73", dark: "#0f2b1f", navy: "#0b1f3a", gold: "#f5b301", bg: "#f7f8f7" },
+        acad: { green: "#146c54", dark: "#0f2b1f", navy: "#142f29", gold: "#f5b301", bg: "#f8faf9" },
       },
       fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
     },

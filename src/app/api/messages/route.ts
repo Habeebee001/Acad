@@ -53,7 +53,7 @@ async function handlePOST(req: Request) {
   db.messages.push(msg);
   conv.lastMessage = body; conv.lastAt = t;
   if (conv.buyerId === receiverId) conv.unreadBuyer += 1; else conv.unreadSeller += 1;
-  notify(db, receiverId, "New message 💬", body.slice(0, 80), "/inbox");
+  notify(db, receiverId, "New message ", body.slice(0, 80), "/inbox");
   saveDB();
   return NextResponse.json({ message: msg, conversation: conv }, { status: 201 });
 }

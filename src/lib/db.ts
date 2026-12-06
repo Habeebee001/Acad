@@ -183,6 +183,6 @@ export function releaseEscrow(db: DB, order: Order) {
     db.transactions.unshift({ id: uid(), userId: seller.id, type: "PENDING_EARNING", amount: sellerNet, balanceAfter: seller.balance, description: "Earnings pending clearance", orderId: order.id, createdAt: nowISO() });
     refreshSellerLevel(db, seller);
   }
-  notify(db, order.sellerId, "Payment released 💰", `You earned ${sellerNet.toFixed(2)} from a completed order (clears in ${POLICIES.CLEARANCE_DAYS} days).`, "/dashboard");
-  notify(db, order.buyerId, "Order completed ✅", "Your order was completed. Funds released from escrow. Please leave a review!", "/orders");
+  notify(db, order.sellerId, "Payment released ", `You earned ${sellerNet.toFixed(2)} from a completed order (clears in ${POLICIES.CLEARANCE_DAYS} days).`, "/dashboard");
+  notify(db, order.buyerId, "Order completed ", "Your order was completed. Funds released from escrow. Please leave a review!", "/orders");
 }

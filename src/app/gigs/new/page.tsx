@@ -27,7 +27,7 @@ export default function CreateGig() {
     const r = await fetch("/api/gigs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json();
     if (!r.ok) return setErr(d.error || "Failed to create gig");
-    setOk("✅ Gig published! Redirecting…"); setTimeout(() => router.push(`/gigs/${d.gig.id}`), 1000);
+    setOk(" Gig published! Redirecting…"); setTimeout(() => router.push(`/gigs/${d.gig.id}`), 1000);
   };
 
   return (

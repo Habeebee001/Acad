@@ -22,14 +22,14 @@ export default function Orders() {
   const act = async (id: string, action: string) => {
     const r = await fetch(`/api/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, note: notes[id] || "", files: files[id] || [] }) });
     const d = await r.json();
-    setMsg(r.ok ? "✅ Done!" : d.error || "Failed");
+    setMsg(r.ok ? " Done!" : d.error || "Failed");
     load();
   };
 
   const submitReview = async (id: string) => {
     const rv = review[id] || { rating: 5, comment: "" };
     const r = await fetch("/api/reviews", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId: id, rating: rv.rating, comment: rv.comment }) });
-    const d = await r.json(); setMsg(r.ok ? "⭐ Review submitted!" : d.error); load();
+    const d = await r.json(); setMsg(r.ok ? " Review submitted!" : d.error); load();
   };
 
   if (!user) return <div className="max-w-7xl mx-auto px-4 py-20 text-center text-gray-500">Loading… <a href="/login" className="text-acad-green font-semibold">Log in</a></div>;
@@ -63,21 +63,21 @@ export default function Orders() {
                   <>
                     <input className="input !w-64" placeholder="Delivery note" value={notes[o.id] || ""} onChange={(e) => setNotes({ ...notes, [o.id]: e.target.value })} />
                     <UploadFiles onChange={ids => setFiles(current => ({ ...current, [o.id]: ids }))} />
-                    <button onClick={() => act(o.id, "deliver")} className="btn-green !py-2">📦 Deliver</button>
+                    <button onClick={() => act(o.id, "deliver")} className="btn-green !py-2"> Deliver</button>
                   </>
                 )}
                 {isBuyer && o.status === "DELIVERED" && (
                   <>
                     <input className="input !w-64" placeholder="Revision request note" value={notes[o.id] || ""} onChange={(e) => setNotes({ ...notes, [o.id]: e.target.value })} />
-                    <button onClick={() => act(o.id, "revision")} className="btn-outline !py-2">🔄 Request revision</button>
-                    <button onClick={() => act(o.id, "complete")} className="btn-green !py-2">✅ Accept & complete</button>
+                    <button onClick={() => act(o.id, "revision")} className="btn-outline !py-2"> Request revision</button>
+                    <button onClick={() => act(o.id, "complete")} className="btn-green !py-2"> Accept & complete</button>
                   </>
                 )}
                 {["QUEUED", "IN_PROGRESS", "LATE"].includes(o.status) && <button onClick={() => act(o.id, "cancel")} className="btn-outline !py-2 !text-red-600">Cancel (full refund)</button>}
                 {["DELIVERED", "IN_PROGRESS", "LATE"].includes(o.status) && (
                   <>
                     <input className="input !w-56" placeholder="Dispute reason" value={notes[o.id] || ""} onChange={(e) => setNotes({ ...notes, [o.id]: e.target.value })} />
-                    <button onClick={() => act(o.id, "dispute")} className="btn-outline !py-2">⚖️ Open dispute</button>
+                    <button onClick={() => act(o.id, "dispute")} className="btn-outline !py-2"> Open dispute</button>
                   </>
                 )}
               </div>

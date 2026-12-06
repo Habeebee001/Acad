@@ -43,7 +43,7 @@ export default function Inbox() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
-      <h1 className="text-3xl font-extrabold">Inbox 💬</h1>
+      <h1 className="text-3xl font-extrabold">Inbox </h1>
       <p className="text-gray-500 mt-1">Connect directly with buyers and sellers. Conversations are tied to gigs and orders.</p>
       <div className="grid md:grid-cols-3 gap-6 mt-8">
         <div className="card divide-y">

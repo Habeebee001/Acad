@@ -30,13 +30,13 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
     order.status = "DELIVERED"; order.deliveredAt = t; order.deliveryNote = note || "";
     order.deliveryFiles = files || order.deliveryFiles;
     order.autoCompleteAt = new Date(Date.now() + POLICIES.AUTO_COMPLETE_DAYS * 86400000).toISOString();
-    notify(db, order.buyerId, "Delivery received 📦", `Your order was delivered. Review it within ${POLICIES.AUTO_COMPLETE_DAYS} days or it auto-completes.`, "/orders");
+    notify(db, order.buyerId, "Delivery received ", `Your order was delivered. Review it within ${POLICIES.AUTO_COMPLETE_DAYS} days or it auto-completes.`, "/orders");
   } else if (action === "revision") {
     if (!isBuyer) return NextResponse.json({ error: "Only buyer can request revision" }, { status: 403 });
     if (order.status !== "DELIVERED") return NextResponse.json({ error: "Can only request revision after delivery" }, { status: 400 });
     if (order.revisionsUsed >= order.revisionsAllowed) return NextResponse.json({ error: `Revision limit reached (${order.revisionsAllowed}). You can open a dispute or complete the order.` }, { status: 400 });
     order.status = "REVISION_REQUESTED"; order.revisionsUsed += 1; order.autoCompleteAt = null;
-    notify(db, order.sellerId, "Revision requested 🔄", `Buyer requested revision ${order.revisionsUsed}/${order.revisionsAllowed}: ${note || ""}`, "/orders");
+    notify(db, order.sellerId, "Revision requested ", `Buyer requested revision ${order.revisionsUsed}/${order.revisionsAllowed}: ${note || ""}`, "/orders");
   } else if (action === "complete") {
     if (!isBuyer && user.role !== "ADMIN") return NextResponse.json({ error: "Only buyer can complete" }, { status: 403 });
     if (order.status !== "DELIVERED") return NextResponse.json({ error: "Can only complete after delivery" }, { status: 400 });

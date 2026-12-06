@@ -28,8 +28,8 @@ export default function Register() {
           <div><label className="label">Password (min 10 chars)</label><input type="password" minLength={10} className="input" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
           <div><label className="label">I am joining as</label>
             <div className="grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setRole("BUYER")} className={`border rounded-lg p-4 text-left ${role === "BUYER" ? "border-acad-green bg-green-50" : ""}`}><b>🛒 Buyer</b><div className="text-xs text-gray-500">I need assignments/projects done</div></button>
-              <button type="button" onClick={() => setRole("SELLER")} className={`border rounded-lg p-4 text-left ${role === "SELLER" ? "border-acad-green bg-green-50" : ""}`}><b>💼 Seller / Freelancer</b><div className="text-xs text-gray-500">I offer academic services</div></button>
+              <button type="button" onClick={() => setRole("BUYER")} className={`border rounded-lg p-4 text-left ${role === "BUYER" ? "border-acad-green bg-green-50" : ""}`}><b> Buyer</b><div className="text-xs text-gray-500">I need assignments/projects done</div></button>
+              <button type="button" onClick={() => setRole("SELLER")} className={`border rounded-lg p-4 text-left ${role === "SELLER" ? "border-acad-green bg-green-50" : ""}`}><b> Seller / Freelancer</b><div className="text-xs text-gray-500">I offer academic services</div></button>
             </div>
           </div>
           <button className="btn-green w-full">Create account</button>

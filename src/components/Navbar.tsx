@@ -1,4 +1,5 @@
 "use client";
+import Icon from "./Icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -11,7 +12,7 @@ export default function Navbar() {
   const pathname = usePathname();
 
   const load = () => {
-    fetch("/api/auth/me").then((r) => r.json()).then((d) => setUser(d.user));
+    fetch("/api/auth/me").then((r) => r.json()).then((d) => setUser(d.user)).catch(() => setUser(null));
     fetch("/api/notifications").then((r) => r.json()).then((d) => setNotifs(d.notifications || [])).catch(() => {});
   };
   useEffect(() => { load(); window.addEventListener("acad:update", load); return () => window.removeEventListener("acad:update", load); }, [pathname]);
@@ -20,23 +21,23 @@ export default function Navbar() {
   const unread = notifs.filter((n) => !n.isRead).length;
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-gray-200">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 h-20 flex items-center gap-4">
         <Link href="/" className="text-2xl font-extrabold tracking-tight text-acad-navy">Acad<span className="text-acad-green">.</span></Link>
-        <form className="hidden md:flex flex-1 max-w-xl" onSubmit={(e) => { e.preventDefault(); router.push(`/gigs?q=${encodeURIComponent(q)}`); }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search assignments, projects, thesis help…" className="input !rounded-r-none" />
+        <form className="hidden xl:flex flex-1 max-w-sm ml-6" onSubmit={(e) => { e.preventDefault(); router.push(`/gigs?q=${encodeURIComponent(q)}`); }}>
+          <input aria-label="Search services" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search academic services…" className="input !rounded-r-none" />
           <button className="bg-acad-navy text-white px-4 rounded-r-lg text-sm font-semibold">Search</button>
         </form>
         <nav className="ml-auto flex items-center gap-1 sm:gap-3 text-sm font-medium">
-          <Link href="/gigs" className="hidden sm:block hover:text-acad-green">Browse</Link>
+          <Link href="/gigs" className="hover:text-acad-green">Explore</Link>
           {user ? (
             <>
-              <Link href="/inbox" className="relative p-2 hover:text-acad-green" title="Inbox">💬</Link>
+              <Link href="/inbox" className="relative p-2 hover:text-acad-green" title="Inbox" aria-label="Inbox"><Icon name="message" /></Link>
               <Link href="/orders" className="hidden sm:block hover:text-acad-green">Orders</Link>
               <Link href="/dashboard" className="hidden sm:block hover:text-acad-green">Dashboard</Link>
-              <Link href="/notifications" className="relative p-2" aria-label={`Notifications: ${unread} unread`}>🔔{unread > 0 && <span className="text-xs">{unread}</span>}</Link>
+              <Link href="/notifications" className="relative p-2" aria-label={`Notifications: ${unread} unread`}><Icon name="bell" />{unread > 0 && <span className="text-xs">{unread}</span>}</Link>
               <details className="relative group">
-                <summary className="flex items-center gap-2 cursor-pointer list-none">
+                <summary aria-label="Open account menu" className="flex items-center gap-2 cursor-pointer list-none">
                   <span className="w-8 h-8 rounded-full bg-acad-green text-white flex items-center justify-center text-xs font-bold">{user.name?.[0] || "U"}</span>
                   {unread > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">{unread}</span>}
                 </summary>
@@ -45,6 +46,8 @@ export default function Navbar() {
                   <Link href="/account-security" className="block px-3 py-2 hover:bg-gray-50 rounded">Account security</Link>
                   {user.role !== "BUYER" && <Link href="/seller" className="block px-3 py-2 hover:bg-gray-50 rounded">Seller workspace</Link>}
                   <Link href="/profile" className="block px-3 py-2 hover:bg-gray-50 rounded">Profile</Link>
+                  <Link href="/orders" className="block px-3 py-2 hover:bg-gray-50 rounded">Orders</Link>
+                  <Link href="/notifications" className="block px-3 py-2 hover:bg-gray-50 rounded">Notifications</Link>
                   <Link href="/dashboard" className="block px-3 py-2 hover:bg-gray-50 rounded">Dashboard</Link>
                   <Link href="/inbox" className="block px-3 py-2 hover:bg-gray-50 rounded">Inbox</Link>
                   {user.role === "ADMIN" && <Link href="/admin" className="block px-3 py-2 hover:bg-gray-50 rounded">Admin Panel</Link>}

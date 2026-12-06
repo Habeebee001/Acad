@@ -23,7 +23,7 @@ export default function Dashboard() {
   const doTopup = async () => {
     const r = await fetch("/api/wallet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Number(topup) }) });
     const d = await r.json();
-    setMsg(r.ok ? `✅ Topped up! New balance: $${d.balance}` : d.error); load();
+    setMsg(r.ok ? ` Topped up! New balance: $${d.balance}` : d.error); load();
   };
 
   if (!user) return <div className="max-w-7xl mx-auto px-4 py-20 text-center text-gray-500">Loading dashboard… <a href="/login" className="text-acad-green font-semibold">Log in</a></div>;
@@ -34,10 +34,10 @@ export default function Dashboard() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
       <div className="flex flex-wrap items-center gap-4">
-        <div><h1 className="text-3xl font-extrabold">Hello, {user.name} 👋</h1><p className="text-gray-500">{user.role} · {user.sellerLevel || ""} · Member since {fmtDate(user.memberSince)}</p></div>
+        <div><h1 className="text-3xl font-extrabold">Hello, {user.name} </h1><p className="text-gray-500">{user.role} · {user.sellerLevel || ""} · Member since {fmtDate(user.memberSince)}</p></div>
         <div className="ml-auto flex gap-2">
-          <Link href="/inbox" className="btn-outline">💬 Inbox</Link>
-          <Link href="/orders" className="btn-outline">📦 Orders</Link>
+          <Link href="/inbox" className="btn-outline"> Inbox</Link>
+          <Link href="/orders" className="btn-outline"> Orders</Link>
           {isSeller && <Link href="/gigs/new" className="btn-green">+ Create gig</Link>}
         </div>
       </div>
@@ -47,12 +47,12 @@ export default function Dashboard() {
         <div className="card p-5"><div className="text-sm text-gray-500">Wallet balance</div><div className="text-3xl font-extrabold mt-1">{money(user.balance)}</div><div className="text-xs text-gray-400 mt-1">Available account credit</div></div>
         <div className="card p-5"><div className="text-sm text-gray-500">Active orders</div><div className="text-3xl font-extrabold mt-1">{active.length}</div></div>
         <div className="card p-5"><div className="text-sm text-gray-500">Completed</div><div className="text-3xl font-extrabold mt-1">{completed.length}</div></div>
-        {isSeller ? <><div className="card p-5"><div className="text-sm text-gray-500">Total earnings</div><div className="text-3xl font-extrabold mt-1 text-acad-green">{money(user.earnings)}</div></div><div className="card p-5"><div className="text-sm text-gray-500">Pending clearance (14d)</div><div className="text-3xl font-extrabold mt-1">{money(user.pendingClearance)}</div></div></> : <div className="card p-5"><div className="text-sm text-gray-500">Rating</div><div className="text-3xl font-extrabold mt-1">⭐ {user.rating || "—"}</div></div>}
+        {isSeller ? <><div className="card p-5"><div className="text-sm text-gray-500">Total earnings</div><div className="text-3xl font-extrabold mt-1 text-acad-green">{money(user.earnings)}</div></div><div className="card p-5"><div className="text-sm text-gray-500">Pending clearance (14d)</div><div className="text-3xl font-extrabold mt-1">{money(user.pendingClearance)}</div></div></> : <div className="card p-5"><div className="text-sm text-gray-500">Rating</div><div className="text-3xl font-extrabold mt-1"> {user.rating || "—"}</div></div>}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6 mt-8">
         <div className="card p-6">
-          <h2 className="font-bold mb-3">💰 Wallet</h2>
+          <h2 className="font-bold mb-3"> Wallet</h2>
           <WalletActions onUpdate={load} />
           <div className="mt-4 space-y-2 max-h-64 overflow-auto">
             {(wallet?.transactions || []).map((t: any) => (
@@ -62,7 +62,7 @@ export default function Dashboard() {
         </div>
 
         <div className="card p-6 lg:col-span-2">
-          <div className="flex items-center justify-between"><h2 className="font-bold">{isSeller ? "📥 Orders received" : "📤 Orders placed"}</h2><Link href="/orders" className="text-acad-green text-sm font-semibold">View all →</Link></div>
+          <div className="flex items-center justify-between"><h2 className="font-bold">{isSeller ? " Orders received" : " Orders placed"}</h2><Link href="/orders" className="text-acad-green text-sm font-semibold">View all →</Link></div>
           {orders.length === 0 ? <p className="text-gray-500 text-sm mt-4">No orders yet. <Link href="/gigs" className="text-acad-green font-semibold">Browse gigs</Link> to get started.</p> : (
             <div className="mt-4 space-y-3">
               {orders.slice(0, 5).map((o: any) => (

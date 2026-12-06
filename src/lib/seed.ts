@@ -109,7 +109,7 @@ async function seed() {
   notify(db, seller3.id, "New order", "You have a new order from Chinedu Eze.", "/dashboard");
 
   saveDB();
-  console.log("✅ Acad seed complete");
+  console.log(" Acad seed complete");
   console.log("Demo logins (password: password123):");
   console.log("  Buyer:  buyer@acad.test");
   console.log("  Seller: sarah@acad.test | michael@acad.test | fatima@acad.test");
