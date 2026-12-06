@@ -102,7 +102,7 @@ export function migrate() {
     for (const file of fs.readdirSync(folder).filter(name => /^\d+.*\.sql$/.test(name)).sort()) {
       await database().executeMultiple(fs.readFileSync(path.join(folder, file), "utf8"));
     }
-  })();
+  })().catch(error => { initialized = undefined; throw error; });
 }
 export function loadDB(): Store {
   const ctx = context.getStore();
