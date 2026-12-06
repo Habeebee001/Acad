@@ -1,3 +1,4 @@
+export const formatRating = (value: number) => Number(value || 0).toFixed(1);
 export const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
 export const fmtDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";

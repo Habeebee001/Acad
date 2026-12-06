@@ -283,7 +283,8 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
   await t.test('gig caps are enforced atomically; pausing cannot bypass slots and archives preserve records', async () => {
     const registered = await request('/api/auth/register', 'POST', { name: 'New Freelancer', email: `seller-${randomUUID()}@acad.test`, password: 'strong-password-123', role: 'SELLER' });
     const cookie = registered.r.headers.get('set-cookie').split(';')[0];
-    const create = () => request('/api/gigs', 'POST', { ...gig, title: 'I will provide project mentoring and code review' }, cookie);
+    let sequence=0;
+    const create = () => request('/api/gigs', 'POST', { ...gig, images:[], title: `I will provide project mentoring and code review ${sequence++}` }, cookie, {'Idempotency-Key':randomUUID()});
     const results = await Promise.all(Array.from({ length: 6 }, create));
     assert.equal(results.filter(x => x.r.status === 201).length, 4);
     assert.equal(results.filter(x => x.r.status === 409).length, 2);
@@ -293,13 +294,36 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
     assert.equal((await request(`/api/gigs/${first.id}`, 'DELETE', undefined, cookie)).r.status, 200);
     assert.equal((await request(`/api/gigs/${first.id}`)).r.status, 404);
     assert.equal((await create()).r.status, 201);
-    assert.equal((await request(`/api/gigs/${first.id}`, 'PATCH', { status: 'ACTIVE' }, cookie)).r.status, 409);
+    assert.equal((await request(`/api/gigs/${first.id}`, 'PATCH', { status: 'ACTIVE' }, cookie)).r.status, 404);
     assert.equal((await request('/api/users', 'PATCH', { sellerLevel: 'Top Rated Seller' }, cookie)).r.status, 400);
     const progress = (await request('/api/seller/progress', 'GET', undefined, cookie)).data;
     assert.equal(progress.level.gigLimit, 4); assert.equal(progress.gigCount, 4);
     const retained = await db.execute({ sql: 'SELECT id FROM gigs WHERE id=?', args: [first.id] });
-    assert.equal(retained.rows.length, 1, 'archived records must remain');
+    assert.equal(retained.rows.length, 1, 'deleted gig history must remain');
     assert.equal((await request('/api/admin/moderation', 'PATCH', { action: 'approve_top_rated', id: registered.data.user.id, reason: 'Check eligibility guard' }, admin.cookie)).r.status, 409);
+  });
+  await t.test('publishing retries create one gig; delete is authorized and permanent in seller UI', async()=>{
+    const registered=await request('/api/auth/register','POST',{name:'Publishing Seller',email:`publish-${randomUUID()}@acad.test`,password:'strong-password-123',role:'SELLER'});
+    const cookie=registered.r.headers.get('set-cookie').split(';')[0], key=randomUUID();
+    const body={...gig,images:[],title:'I will mentor students in research methods and analysis'};
+    const publish=()=>request('/api/gigs','POST',body,cookie,{'Idempotency-Key':key});
+    const attempts=await Promise.all(Array.from({length:4},publish));
+    assert.equal(attempts.filter(x=>x.r.status===201).length,1);
+    assert.equal(new Set(attempts.map(x=>x.data.gig.id)).size,1);
+    const id=attempts[0].data.gig.id;
+    assert.equal((await request('/api/gigs','POST',{...body,title:body.title+' changed'},cookie,{'Idempotency-Key':key})).r.status,409);
+    assert.equal((await request('/api/gigs','POST',body,cookie,{'Idempotency-Key':randomUUID()})).r.status,200,'rapid identical submissions deduplicate across keys');
+    assert.equal((await request('/api/gigs','POST',{...body,images:['https://example.org/brand.jpg']},cookie,{'Idempotency-Key':randomUUID()})).r.status,400);
+    assert.equal((await request(`/api/gigs/${id}`,'DELETE',undefined,buyer.cookie)).r.status,403);
+    assert.equal((await request(`/api/gigs/${id}`,'PATCH',{status:'ARCHIVED'},cookie)).r.status,200);
+    assert.equal((await request(`/api/gigs/${id}`,'PATCH',{status:'ACTIVE'},cookie)).r.status,200);
+    assert.equal((await request(`/api/gigs/${id}`,'DELETE',undefined,cookie)).r.status,200);
+    assert.equal((await request(`/api/gigs/${id}`,'PATCH',{status:'ACTIVE'},cookie)).r.status,404);
+    assert.ok(!(await request('/api/seller/gigs','GET',undefined,cookie)).data.gigs.some(g=>g.id===id));
+    assert.equal((await request('/api/admin/storage','GET',undefined,buyer.cookie)).r.status,403);
+    const overview=await request('/api/admin','GET',undefined,admin.cookie);
+    assert.ok(overview.data.users.length<=30);assert.equal(overview.data.orders,undefined);
+    assert.ok(!JSON.stringify(overview.data).includes('passwordHash'));
   });
   await t.test('encrypted backup restores into an empty database and revokes sessions', async () => {
     const key = randomBytes(32).toString('hex');

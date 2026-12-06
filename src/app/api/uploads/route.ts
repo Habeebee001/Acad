@@ -15,5 +15,5 @@ export const POST = api(async req => {
 export const GET = api(async () => {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "Log in first" }, { status: 401 });
-  return Response.json({ files: loadDB().uploads.filter(x => x.ownerId === user.id).slice(-50).map(({ key, ...file }) => file) });
+  return Response.json({ files: loadDB().uploads.filter(x => x.ownerId === user.id && x.kind !== "GIG_IMAGE").slice(-50).map(({ key, ...file }) => file) });
 });

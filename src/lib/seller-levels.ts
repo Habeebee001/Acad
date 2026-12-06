@@ -18,7 +18,7 @@ export function sellerProgress(db: DB, user: User, now = Date.now()) {
   let index = 0;
   for (let i = 1; i < SELLER_LEVELS.length; i++) if (qualifies(SELLER_LEVELS[i]) && (!SELLER_LEVELS[i].manual || !!user.topRatedApprovedAt)) index = i;
   const level = SELLER_LEVELS[index], next = SELLER_LEVELS[index + 1] || null;
-  const gigs = db.gigs.filter(g => g.sellerId === user.id && g.status !== "ARCHIVED");
+  const gigs = db.gigs.filter(g => g.sellerId === user.id && !["ARCHIVED", "DELETED"].includes(g.status));
   return { level, next, metrics, gigCount: gigs.length, activeGigCount: gigs.filter(g => g.status === "ACTIVE").length, availableSlots: Math.max(0, level.gigLimit - gigs.length), topRatedEligible: qualifies(SELLER_LEVELS[3]), topRatedApproved: !!user.topRatedApprovedAt, requirements: next ? Object.entries(metrics).map(([key, value]) => ({ key, value, target: next[key as keyof typeof metrics], met: value >= next[key as keyof typeof metrics] })) : [] };
 }
 export function refreshSellerLevel(db: DB, user: User) {

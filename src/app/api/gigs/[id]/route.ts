@@ -1,3 +1,4 @@
+import { requireApprovedImages } from "@/lib/gig-publishing";
 import { refreshSellerLevel } from "@/lib/seller-levels";
 import { z } from "zod";
 import { gigSchema } from "@/lib/validation";
@@ -24,9 +25,9 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
   if (!user) return NextResponse.json({ error: "Login required" }, { status: 401 });
   const db = loadDB();
   const gig = db.gigs.find((g) => g.id === id);
-  if (!gig) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!gig || gig.status === "DELETED") return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (gig.sellerId !== user.id && user.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const body = gigSchema.partial().extend({ status: z.enum(["ACTIVE", "PAUSED"]).optional() }).strict().parse(await req.json());
+  const body = gigSchema.partial().extend({ status: z.enum(["ACTIVE", "PAUSED", "ARCHIVED"]).optional() }).strict().parse(await req.json());
   if (body.status === "ACTIVE" && gig.status !== "ACTIVE") {
     const owner = db.users.find(u => u.id === gig.sellerId);
     if (!owner || owner.suspended || (gig.moderationHold && user.role !== "ADMIN")) return NextResponse.json({ error: "This listing requires admin review before activation" }, { status: 403 });
@@ -34,6 +35,7 @@ async function handlePATCH(req: Request, context: { params: Promise<{ id: string
     if ((gig.status === "ARCHIVED" && progress.availableSlots === 0) || progress.activeGigCount >= progress.level.gigLimit || progress.gigCount > progress.level.gigLimit) return NextResponse.json({ error: "Your gig limit has been reached. Archive excess gigs first.", code: "GIG_LIMIT_REACHED" }, { status: 409 });
     if (user.role === "ADMIN") gig.moderationHold = false;
   }
+  if (body.images) requireApprovedImages(db, body.images, gig.sellerId);
   Object.assign(gig, body, { updatedAt: new Date().toISOString() });
   saveDB();
   return NextResponse.json({ gig });
@@ -47,7 +49,7 @@ async function handleDELETE(_req: Request, context: { params: Promise<{ id: stri
   const idx = db.gigs.findIndex((g) => g.id === id);
   if (idx < 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (db.gigs[idx].sellerId !== user.id && user.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  db.gigs[idx].status = "ARCHIVED"; db.gigs[idx].updatedAt = new Date().toISOString(); saveDB();
+  db.gigs[idx].status = "DELETED"; db.gigs[idx].updatedAt = new Date().toISOString(); saveDB();
   return NextResponse.json({ ok: true });
 }
 

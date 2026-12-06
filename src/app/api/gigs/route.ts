@@ -1,3 +1,5 @@
+import { existingPublication, publicationFingerprint, requireApprovedImages } from "@/lib/gig-publishing";
+import { z } from "zod";
 import { discover, discoverySchema } from "@/lib/discovery";
 import { refreshSellerLevel } from "@/lib/seller-levels";
 import { gigSchema } from "@/lib/validation";
@@ -19,11 +21,16 @@ async function handlePOST(req: Request) {
   const body = gigSchema.parse(await req.json());
   if (!body.title || !body.packages?.length) return NextResponse.json({ error: "Title and at least one package required" }, { status: 400 });
   const db = loadDB();
+  const key = z.string().uuid().parse(req.headers.get("Idempotency-Key"));
+  const fingerprint = publicationFingerprint(body);
+  const existing = existingPublication(db, user.id, key, fingerprint);
+  if (existing) return NextResponse.json({ gig: existing, replayed: true });
+  requireApprovedImages(db, body.images, user.id);
   const progress = refreshSellerLevel(db, user);
   if (progress.availableSlots === 0) return NextResponse.json({ error: `Your ${progress.level.name} limit is ${progress.level.gigLimit} gigs. Archive a gig or qualify for a higher level.`, code: "GIG_LIMIT_REACHED", limit: progress.level.gigLimit, gigCount: progress.gigCount }, { status: 409 });
   const t = nowISO();
   const gig = {
-    id: uid(), sellerId: user.id, title: body.title, category: body.category || "Assignments",
+    id: uid(), publishKey: key, publishFingerprint: fingerprint, sellerId: user.id, title: body.title, category: body.category || "Assignments",
     subcategory: body.subcategory || "", discipline: body.discipline || "Other",
     institutionType: body.institutionType || "University", description: body.description || "",
     tags: body.tags || [], images: body.images || [], packages: body.packages,

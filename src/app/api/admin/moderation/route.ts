@@ -25,10 +25,10 @@ const preparePatch = api(async req => {
     const user = db.users.find(x => x.id === id && x.role !== "ADMIN");
     if (!user) return Response.json({ error: "User not found or protected admin" }, { status: 404 });
     user.suspended = action === "suspend"; user.tokenVersion = (user.tokenVersion || 0) + 1;
-    if (user.suspended) db.gigs.filter(x => x.sellerId === id).forEach(x => x.status = "PAUSED");
+    if (user.suspended) db.gigs.filter(x => x.sellerId === id && x.status !== "DELETED").forEach(x => x.status = "PAUSED");
   } else if (action === "pause_gig") {
     const gig = db.gigs.find(x => x.id === id);
-    if (!gig) return Response.json({ error: "Gig not found" }, { status: 404 });
+    if (!gig || gig.status === "DELETED") return Response.json({ error: "Gig not found" }, { status: 404 });
     gig.status = "PAUSED"; gig.moderationHold = true;
   } else if (action === "resolve_report") {
     const report = db.reports.find(x => x.id === id);

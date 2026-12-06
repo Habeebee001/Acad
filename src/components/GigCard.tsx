@@ -1,6 +1,6 @@
 import Icon from "./Icon";
 import Link from "next/link";
-import { money } from "@/lib/utils";
+import { formatRating, money } from "@/lib/utils";
 
 export default function GigCard({ gig }: { gig: any }) {
   const from = Math.min(...(gig.packages || [{ price: 0 }]).map((p: any) => p.price));
@@ -16,7 +16,7 @@ export default function GigCard({ gig }: { gig: any }) {
           <span className="badge bg-green-50 text-acad-green ml-auto !text-[10px]">{gig.seller?.sellerLevel || "New Seller"}</span>
         </div>
         <h3 className="font-medium text-sm line-clamp-2 min-h-[40px]">{gig.title}</h3>
-        <div className="flex items-center gap-1 text-sm mt-2"><span className="text-acad-gold text-acad-gold" style={{ color: "#f5b301" }}>★</span><b>{gig.rating || "New"}</b><span className="text-gray-400">({gig.ratingCount || 0})</span></div>
+        <div className="flex items-center gap-1 text-sm mt-2"><span className="text-acad-gold text-acad-gold" style={{ color: "#f5b301" }}>★</span><b>{gig.ratingCount ? formatRating(gig.rating) : "New"}</b><span className="text-gray-400">({gig.ratingCount || 0})</span></div>
         <div className="flex items-center justify-between mt-3 pt-3 border-t">
           <span className="text-xs text-gray-500 uppercase">Starting at</span>
           <span className="font-extrabold text-lg">{money(from)}</span>

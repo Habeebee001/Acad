@@ -17,6 +17,7 @@ export type OrderStatus =
 export interface User {
   id: string; email: string; passwordHash: string; name: string; username: string;
   role: Role; avatar: string; bio: string; country: string; languages: string[];
+  coverUsage?: { day: string; calls: number };
   guideUsage?: { day: string; calls: number };
   headline?: string; availability?: "AVAILABLE" | "LIMITED" | "UNAVAILABLE";
   portfolio?: { title: string; description: string; category: string; url: string }[];
@@ -31,7 +32,7 @@ export interface Gig {
   discipline: string; institutionType: string; description: string; tags: string[];
   images: string[]; packages: GigPackage[]; extras: GigExtra[];
   faqs: { q: string; a: string }[]; requirements: string; status: string;
-  moderationHold?: boolean; views: number; ordersCount: number; rating: number; ratingCount: number;
+  publishKey?: string; publishFingerprint?: string; moderationHold?: boolean; views: number; ordersCount: number; rating: number; ratingCount: number;
   createdAt: string; updatedAt: string;
 }
 export interface Order {
@@ -85,7 +86,7 @@ export interface CustomOffer {
 export interface RecordEntry { id: string; [key: string]: any }
 export const collections = ["users", "gigs", "orders", "conversations", "messages", "reviews", "transactions", "favorites", "disputes", "notifications", "authTokens", "uploads", "orderEvents", "reports", "auditLogs", "outbox", "paymentEvents", "paymentIntents", "withdrawals", "rateLimits", "offers"] as const;
 export type Store = DB & { offers: CustomOffer[] } & Record<"authTokens" | "uploads" | "orderEvents" | "reports" | "auditLogs" | "outbox" | "paymentEvents" | "paymentIntents" | "withdrawals" | "rateLimits", RecordEntry[]>;
-const context = new AsyncLocalStorage<{ db: Store; dirty: boolean }>();
+const context = new AsyncLocalStorage<{ db: Store; dirty: boolean; readOnly?: boolean }>();
 let client: Client;
 export function database() {
   if (!client) {
@@ -110,23 +111,24 @@ export function loadDB(): Store {
   if (!ctx) throw new Error("Database access must run inside withDatabase()");
   return ctx.db;
 }
-export function saveDB() { const ctx = context.getStore(); if (!ctx) throw new Error("No database context"); ctx.dirty = true; }
+export function saveDB() { const ctx = context.getStore(); if (!ctx) throw new Error("No database context"); if (ctx.readOnly) throw new Error("Read-only database context"); ctx.dirty = true; }
 export function resetDB() { const db = loadDB(); for (const table of collections) (db[table] as any[]) = []; saveDB(); }
-export async function withDatabase<T>(fn: () => Promise<T>): Promise<T> {
+export async function withDatabase<T>(fn: () => Promise<T>, options: { readOnly?: boolean; tables?: readonly (typeof collections[number])[] } = {}): Promise<T> {
   if (context.getStore()) return fn();
   await migrate();
-  const tx = await database().transaction("write");
+  const tx = await database().transaction(options.readOnly ? "read" : "write");
   try {
-    const db = {} as Store;
+    const db = Object.fromEntries(collections.map(table => [table, []])) as unknown as Store;
+    const tables = options.readOnly ? options.tables || collections : collections;
     const before = new Map<string, Map<string, string>>();
-    const results = await tx.batch(collections.map(table => `SELECT id, document FROM ${table}`));
-    for (const [index, table] of collections.entries()) {
+    const results = await tx.batch(tables.map(table => `SELECT id, document FROM ${table}`));
+    for (const [index, table] of tables.entries()) {
       const result = results[index];
       const entries = new Map(result.rows.map(row => [String(row.id), String(row.document)]));
       before.set(table, entries);
       (db[table] as any[]) = [...entries.values()].map(raw => JSON.parse(raw));
     }
-    const ctx = { db, dirty: false };
+    const ctx = { db, dirty: false, readOnly: options.readOnly };
     const result = await context.run(ctx, fn);
     if (ctx.dirty) {
       const statements: InStatement[] = [];

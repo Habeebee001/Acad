@@ -6,7 +6,7 @@ import { withDatabase, loadDB, saveDB } from "./db";
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 // Defer external I/O until the database transaction is committed and closed.
 export class AfterDatabase { constructor(public run: () => Promise<Response>) {} }
-export function api(handler: (req: Request, context: any) => Promise<Response | AfterDatabase>) {
+export function api(handler: (req: Request, context: any) => Promise<Response | AfterDatabase>, options: Parameters<typeof withDatabase>[1] = {}) {
   return async (req: Request, context?: any) => {
     const requestId = randomUUID();
     try {
@@ -15,7 +15,7 @@ export function api(handler: (req: Request, context: any) => Promise<Response | 
         const origin = req.headers.get("origin");
         const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || url.host;
         if ((origin && new URL(origin).host !== host) || req.headers.get("sec-fetch-site") === "cross-site") throw new HttpError(403, "Cross-site request rejected");
-        const max = url.pathname.startsWith("/api/webhooks/") ? 1_000_000 : 100_000;
+        const max = url.pathname === "/api/gig-images" ? 2_900_000 : url.pathname.startsWith("/api/webhooks/") ? 1_000_000 : 100_000;
         if (Number(req.headers.get("content-length") || 0) > max) throw new HttpError(413, "Request too large");
         const reader = req.body?.getReader();
         const chunks: Uint8Array[] = [];
@@ -38,6 +38,10 @@ export function api(handler: (req: Request, context: any) => Promise<Response | 
         }
       }
       const prepared = await withDatabase(async () => {
+        if(options.readOnly) {
+          if(req.method!=="GET") throw new HttpError(405,"Read-only handler");
+          return handler(req,context);
+        }
         // Set TRUST_PROXY=true only behind a trusted proxy that overwrites this header.
         const ip = process.env.TRUST_PROXY === "true" ? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown" : "local";
         const auth = url.pathname.startsWith("/api/auth/");
@@ -52,7 +56,7 @@ export function api(handler: (req: Request, context: any) => Promise<Response | 
         saveDB();
         const result = await handler(req, context);
         return result;
-      });
+      }, options);
       const response = prepared instanceof AfterDatabase ? await prepared.run() : prepared;
       response.headers.set("X-Request-Id", requestId);
       response.headers.set("Cache-Control", "no-store");

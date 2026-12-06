@@ -4,7 +4,7 @@ import UploadFiles from "@/components/UploadFiles";
 import ReportButton from "@/components/ReportButton";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { money, fmtDate, stars } from "@/lib/utils";
+import { formatRating, money, fmtDate, stars } from "@/lib/utils";
 
 export default function GigDetail() {
   const { id } = useParams();
@@ -63,7 +63,7 @@ export default function GigDetail() {
           <div className="flex items-center gap-3 mt-4">
             <span className="w-10 h-10 rounded-full bg-acad-green text-white flex items-center justify-center font-bold">{seller?.name?.[0]}</span>
             <div><b>{seller?.name}</b> <span className="badge bg-green-50 text-acad-green">{seller?.sellerLevel}</span><div className="text-xs text-gray-500">{seller?.isOnline ? " Online" : " Offline"} · {seller?.country} · Member since {fmtDate(seller?.memberSince)}</div></div>
-            <span className="ml-auto text-sm"><span style={{ color: "#f5b301" }}>{stars(gig.rating || 0)}</span> <b>{gig.rating || "New"}</b> ({gig.ratingCount || 0} reviews)</span>
+            <span className="ml-auto text-sm"><span style={{ color: "#f5b301" }}>{stars(gig.rating || 0)}</span> <b>{gig.ratingCount ? formatRating(gig.rating) : "New"}</b> ({gig.ratingCount || 0} reviews)</span>
           </div>
 
           {gig.images?.[0] && <img src={gig.images[0]} alt="" className="w-full h-80 object-cover rounded-xl mt-6" />}
@@ -80,7 +80,7 @@ export default function GigDetail() {
               <div><span className="text-gray-500">From</span><br /><b>{seller?.country || "—"}</b></div>
               <div><span className="text-gray-500">Languages</span><br /><b>{(seller?.languages || []).join(", ")}</b></div>
               <div><span className="text-gray-500">Skills</span><br /><b>{(seller?.skills || []).join(", ") || "—"}</b></div>
-              <div><span className="text-gray-500">Rating</span><br /><b>{seller?.rating || "New"} ({seller?.ratingCount || 0} reviews)</b></div>
+              <div><span className="text-gray-500">Rating</span><br /><b>{seller?.ratingCount ? formatRating(seller.rating) : "New"} ({seller?.ratingCount || 0} reviews)</b></div>
             </div>
           </div>
 
