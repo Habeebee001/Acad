@@ -45,3 +45,21 @@ test('multi-turn understanding receives prior buyer messages; explicit controls 
  assert.match(guided.brief,/regression/);assert.equal(guided.budget,22);assert.equal(guided.deliveryDays,3);
  assert.equal(guideSchema.safeParse({brief:'hello',history:Array(11).fill('x')}).success,false);
 });
+
+test('Gemini failures are safe and actionable, and cooldowns do not retain conversation data',async()=>{
+ const {geminiFailureCode,GeminiFailure,failureMessages}=await import('../src/lib/guide.ts');
+ const {guideCooldown,pauseGuide}=await import('../src/lib/guide-cooldown.ts');
+ const candidates=guideCandidates(db,brief);
+ for(const [status,code] of [[400,'AI_REQUEST_REJECTED'],[403,'AI_AUTHENTICATION'],[404,'AI_MODEL_UNAVAILABLE'],[429,'AI_RATE_LIMIT'],[503,'AI_PROVIDER_UNAVAILABLE']]){
+  await assert.rejects(rankWithGemini(brief,candidates,async()=>new Response('secret raw provider text',{status})),e=>geminiFailureCode(e)===code&&!e.message.includes('secret'));
+ }
+ assert.equal(geminiFailureCode(new DOMException('timeout','TimeoutError')),'AI_TIMEOUT');
+ assert.ok(failureMessages.AI_TIMEOUT);
+ pauseGuide('AI_RATE_LIMIT',1000);assert.equal(guideCooldown(2000).code,'AI_RATE_LIMIT');assert.equal(guideCooldown(32000),null);
+ pauseGuide('AI_AUTHENTICATION',1000);assert.equal(guideCooldown(32000).code,'AI_AUTHENTICATION');assert.equal(guideCooldown(62000),null);
+});
+test('Gemini shares caller deadline and sets a bounded per-call timeout',async()=>{
+ const {geminiJSON}=await import('../src/lib/guide.ts');
+ const controller=new AbortController();controller.abort();
+ await assert.rejects(geminiJSON('test',{}, {},async(url,init)=>{assert.equal(init.signal.aborted,true);throw new DOMException('aborted','AbortError');},controller.signal));
+});

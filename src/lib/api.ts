@@ -4,7 +4,9 @@ import { ZodError } from "zod";
 import { withDatabase, loadDB, saveDB } from "./db";
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
-export function api(handler: (req: Request, context: any) => Promise<Response>) {
+// Defer external I/O until the database transaction is committed and closed.
+export class AfterDatabase { constructor(public run: () => Promise<Response>) {} }
+export function api(handler: (req: Request, context: any) => Promise<Response | AfterDatabase>) {
   return async (req: Request, context?: any) => {
     const requestId = randomUUID();
     try {
@@ -35,7 +37,7 @@ export function api(handler: (req: Request, context: any) => Promise<Response>) 
           req.json = async () => body;
         }
       }
-      const response = await withDatabase(async () => {
+      const prepared = await withDatabase(async () => {
         // Set TRUST_PROXY=true only behind a trusted proxy that overwrites this header.
         const ip = process.env.TRUST_PROXY === "true" ? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown" : "local";
         const auth = url.pathname.startsWith("/api/auth/");
@@ -51,6 +53,7 @@ export function api(handler: (req: Request, context: any) => Promise<Response>) 
         const result = await handler(req, context);
         return result;
       });
+      const response = prepared instanceof AfterDatabase ? await prepared.run() : prepared;
       response.headers.set("X-Request-Id", requestId);
       response.headers.set("Cache-Control", "no-store");
       return response;
