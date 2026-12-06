@@ -4,7 +4,7 @@ export const feePolicySchema=z.object({buyerRate:z.number().finite().min(0).max(
 export type FeePolicy=z.infer<typeof feePolicySchema> & {version:string};
 export const DEFAULT_FEE_POLICY:FeePolicy={buyerRate:0.05,buyerMinimum:2,sellerRate:0.20,version:'initial'};
 export function currentFeePolicy(db: Pick<Store,'auditLogs'>):FeePolicy{
- const latest=[...db.auditLogs].reverse().find(a=>a.action==='fee_policy_changed');
+ const latest=db.auditLogs.filter(a=>a.action==='fee_policy_changed').sort((a,b)=>(Number(b.revision)||0)-(Number(a.revision)||0)||String(b.createdAt||'').localeCompare(String(a.createdAt||''))||b.id.localeCompare(a.id))[0];
  if(!latest)return {...DEFAULT_FEE_POLICY};
  return {...feePolicySchema.parse(latest.policy),version:latest.id};
 }

@@ -7,6 +7,7 @@ test('fee policy is validated, versioned and latest policy takes effect',()=>{
  assert.deepEqual(currentFeePolicy({auditLogs:[]}),DEFAULT_FEE_POLICY);
  const policy={buyerRate:0.1,buyerMinimum:3,sellerRate:0.3};
  const value=currentFeePolicy({auditLogs:[{id:'one',action:'fee_policy_changed',policy},{id:'other',action:'unrelated'}]});
+ assert.equal(currentFeePolicy({auditLogs:[{id:'new',revision:2,action:'fee_policy_changed',policy},{id:'old',revision:1,action:'fee_policy_changed',policy:{...policy,buyerRate:0.2}}]}).version,'new');
  assert.equal(value.version,'one');assert.equal(buyerServiceFee(100,value),10);assert.equal(buyerServiceFee(5,value),3);
  assert.equal(buyerServiceFee(100,{buyerRate:0,buyerMinimum:0}),0);
  for(const bad of [{...policy,buyerRate:-1},{...policy,sellerRate:1},{...policy,buyerMinimum:0.001}])assert.equal(feePolicySchema.safeParse(bad).success,false);
