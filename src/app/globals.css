@@ -25,3 +25,13 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 100; background: white; padding: 12px; }
 .skip-link:focus { top: 8px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* Shared small-screen and keyboard ergonomics. */
+.btn-green, .btn-outline, summary { min-height: 44px; }
+summary { display: list-item; align-content: center; }
+fieldset { min-width: 0; }
+input, select, textarea { max-width: 100%; }
+@media (max-width: 640px) {
+ .input { font-size: 16px; }
+ nav a { min-height: 44px; display: inline-flex; align-items: center; }
+}

@@ -16,6 +16,7 @@ export type OrderStatus =
 export interface User {
   id: string; email: string; passwordHash: string; name: string; username: string;
   role: Role; avatar: string; bio: string; country: string; languages: string[];
+  guideUsage?: { day: string; calls: number };
   headline?: string; availability?: "AVAILABLE" | "LIMITED" | "UNAVAILABLE";
   portfolio?: { title: string; description: string; category: string; url: string }[];
   skills: string[]; sellerLevel: string; rating: number; ratingCount: number;

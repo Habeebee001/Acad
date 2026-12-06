@@ -21,6 +21,7 @@ export default function Home() {
      <form className="mt-8 flex gap-2 bg-white rounded-xl p-2 border border-gray-200 shadow-sm max-w-xl" onSubmit={e => { e.preventDefault(); router.push(`/gigs?q=${encodeURIComponent(q)}`); }}>
       <Icon name="search" className="w-5 h-5 shrink-0 self-center ml-2 text-gray-400 hidden sm:block" /><label htmlFor="home-search" className="sr-only">Search academic services</label><input id="home-search" value={q} onChange={e => setQ(e.target.value)} placeholder="What do you need help with?" className="min-w-0 flex-1 px-2 text-sm bg-transparent rounded-lg" /><button className="btn-green !px-5 text-sm">Find an expert</button>
      </form><div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs mt-4 text-gray-500"><span>Explore:</span>{["Data analysis", "Project mentoring", "Research"].map(t => <Link key={t} href={`/gigs?q=${encodeURIComponent(t)}`} className="underline underline-offset-4 hover:text-acad-green">{t}</Link>)}</div>
+     <Link href="/guide" className="inline-block mt-6 text-sm font-semibold text-acad-green underline underline-offset-4">Not sure where to start? Try Acad Guide</Link>
      <div className="flex items-center gap-2 mt-8 text-xs text-gray-600"><Icon name="shield" className="w-4 h-4 text-acad-green" /> Clear scope. Private collaboration. Tracked delivery.</div>
     </div>
     <div className="relative lg:pl-4" aria-label="How collaboration works on Acad">

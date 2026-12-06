@@ -22,14 +22,15 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 h-20 flex items-center gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 min-h-20 py-4 flex flex-wrap items-center gap-3">
         <Link href="/" className="text-2xl font-extrabold tracking-tight text-acad-navy">Acad<span className="text-acad-green">.</span></Link>
         <form className="hidden xl:flex flex-1 max-w-sm ml-6" onSubmit={(e) => { e.preventDefault(); router.push(`/gigs?q=${encodeURIComponent(q)}`); }}>
           <input aria-label="Search services" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search academic services…" className="input !rounded-r-none" />
           <button className="bg-acad-navy text-white px-4 rounded-r-lg text-sm font-semibold">Search</button>
         </form>
-        <nav className="ml-auto flex items-center gap-1 sm:gap-3 text-sm font-medium">
+        <nav className="ml-auto flex items-center gap-2 sm:gap-3 text-sm font-medium">
           <Link href="/gigs" className="hover:text-acad-green">Explore</Link>
+          <Link href="/guide" className="text-acad-green font-semibold">Guide</Link>
           {user ? (
             <>
               <Link href="/inbox" className="relative p-2 hover:text-acad-green" title="Inbox" aria-label="Inbox"><Icon name="message" /></Link>
@@ -42,7 +43,7 @@ export default function Navbar() {
                   {unread > 0 && <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">{unread}</span>}
                 </summary>
                 <div className=" absolute right-0 mt-2 w-56 card p-2 z-50">
-                  <div className="px-3 py-2 border-b"><div className="font-semibold">{user.name}</div><div className="text-xs text-gray-500">{user.role} · {user.email}</div><div className="text-xs text-acad-green font-semibold mt-1">Wallet: ${Number(user.balance).toFixed(2)}</div></div>
+                  <div className="px-3 py-2 border-b"><div className="font-semibold">{user.name}</div><div className="text-xs text-gray-500 break-words">{user.role} · {user.email}</div><div className="text-xs text-acad-green font-semibold mt-1">Wallet: ${Number(user.balance).toFixed(2)}</div></div>
                   <Link href="/account-security" className="block px-3 py-2 hover:bg-gray-50 rounded">Account security</Link>
                   {user.role !== "BUYER" && <Link href="/seller" className="block px-3 py-2 hover:bg-gray-50 rounded">Seller workspace</Link>}
                   <Link href="/profile" className="block px-3 py-2 hover:bg-gray-50 rounded">Profile</Link>

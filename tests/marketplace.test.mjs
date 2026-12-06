@@ -83,6 +83,20 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
     }
     assert.ok(Array.isArray(result.data.languages));
   });
+  await t.test('Acad Guide requires sign-in and never creates orders or charges for guided matching', async () => {
+    const input={brief:'I need mentoring and project guidance',budget:10000,deliveryDays:180};
+    assert.equal((await request('/api/guide','POST',input)).r.status,401);
+    assert.equal((await request('/api/guide','POST',{...input,brief:'short'},buyer.cookie)).r.status,400);
+    const before=(await request('/api/wallet','GET',undefined,buyer.cookie)).data.balance;
+    const ordersBefore=await db.execute('SELECT count(*) AS count FROM orders');
+    const result=await request('/api/guide','POST',input,buyer.cookie);
+    assert.equal(result.r.status,200);assert.equal(result.data.mode,'guided');
+    assert.ok(result.data.matches.length<=3);
+    for(const match of result.data.matches){assert.ok(match.total<=input.budget);assert.ok(match.package.deliveryDays<=input.deliveryDays);assert.equal(Object.hasOwn(match,'portfolio'),false);}
+    assert.equal((await request('/api/wallet','GET',undefined,buyer.cookie)).data.balance,before);
+    const ordersAfter=await db.execute('SELECT count(*) AS count FROM orders');
+    assert.equal(ordersBefore.rows[0].count,ordersAfter.rows[0].count);
+  });
   await t.test('server rejects tampered extras and invalid packages', async () => {
     assert.equal((await request('/api/orders', 'POST', { gigId: gig.id, extras: [{ name: 'Fake discount', price: -100 }] }, buyer.cookie)).r.status, 400);
     assert.equal((await request(`/api/gigs/${gig.id}`, 'PATCH', { sellerId: buyer.user.id }, seller.cookie)).r.status, 400);
