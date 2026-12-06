@@ -1,4 +1,5 @@
 "use client";
+import AdminSetup from "@/components/AdminSetup";
 import StorageCheck from "@/components/StorageCheck";
 import ModerationPanel from "@/components/ModerationPanel";
 import { useEffect, useState } from "react";
@@ -14,7 +15,7 @@ export default function Admin() {
     const r = await fetch("/api/admin", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, id, resolution }) });
     setMsg(r.ok ? " Done" : "Failed"); load();
   };
-  if (!data) return <div className="max-w-7xl mx-auto px-4 py-20 text-center text-gray-500"><p role={error?"alert":"status"}>{error||"Loading admin overview…"}</p>{error&&<button className="btn-outline mt-4" onClick={()=>void load()}>Retry</button>}</div>;
+  if (!data) return <div className="max-w-7xl mx-auto px-4 py-20 text-center text-gray-500"><p role={error?"alert":"status"}>{error||"Loading admin overview…"}</p>{error==="Admin only"&&<AdminSetup/>}{error&&error!=="Admin only"&&<button className="btn-outline mt-4" onClick={()=>void load()}>Retry</button>}</div>;
   const s = data.stats;
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">

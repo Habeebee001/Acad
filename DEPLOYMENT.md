@@ -76,3 +76,7 @@ Withdrawal approvals commit a durable PROCESSING reservation before contacting t
 7. Set R2 usage alerts and review retention. The 10 MB app check is not a hard bucket/spend cap: signed PUTs may upload oversized objects before completion rejects them. Monitor and remove abandoned/rejected objects under an approved retention policy. Do not apply a blanket short expiry to `private/`, which also contains legitimate deliveries.
 
 R2 data-plane access and browser CORS require external connectivity and real credentials. Local mocked tests are not proof of successful production uploads or malware detection.
+
+
+## One-time activation of an existing first administrator
+An operator may temporarily set `ADMIN_BOOTSTRAP_EMAIL` to the exact existing account email in Vercel Production and redeploy. The account owner signs in and opens `/admin`, then confirms their existing password in Acad. `/api/admin/bootstrap` requires that account's valid session, the configured email and password reauthentication; it refuses if any administrator already exists or the persistent bootstrap-consumed audit marker exists. Failed password attempts are capped at five per 15 minutes per account. Activation increments tokenVersion to invalidate old sessions; sign out and back in. Remove the variable and redeploy immediately after activation. No password is sent through chat, stored in logs, or reset by this flow. This is not an ongoing role-editing API or a recovery mechanism for losing the only admin account.
