@@ -29,7 +29,9 @@ async function main() {
   for (const file of files) {
     const directory = await mkdtemp(join(tmpdir(), "acad-scan-"));
     try {
+      if (!file.etag) throw new Error("Missing immutable object version");
       const object = await storage.send(new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: file.key, IfMatch: file.etag }));
+      if (object.ETag !== file.etag) throw new Error("Object version mismatch");
       if (!object.Body) throw new Error("Missing file body");
       let size = 0;
       const limit = new Transform({ transform(chunk, _encoding, callback) { size += chunk.length; callback(size > MAX ? new Error("File exceeds size limit") : null, chunk); } });
