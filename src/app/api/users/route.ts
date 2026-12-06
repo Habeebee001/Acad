@@ -10,7 +10,7 @@ async function handlePATCH(req: Request) {
   const body = profileSchema.parse(await req.json());
   const db = loadDB();
   const u = db.users.find((x) => x.id === user.id)!;
-  const allowed = ["name", "bio", "country", "languages", "skills"] as const;
+  const allowed = ["name", "bio", "country", "languages", "skills", "headline", "availability", "portfolio"] as const;
   for (const k of allowed) if (body[k] !== undefined) (u as any)[k] = body[k];
   if (body.role && body.role !== "SELLER") return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   if (body.role === "SELLER" && u.role === "BUYER") u.role = "SELLER";

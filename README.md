@@ -34,3 +34,8 @@ Sellers can send a fixed-scope quote for an active gig from an existing conversa
 
 ## Order workspace
 The dashboard highlights participant-specific next actions and upcoming deadlines. Orders support search and filters, deep links from the dashboard, local-time delivery/review deadlines, guarded completion/cancellation/dispute actions, separate action drafts, and a refreshable activity/file history. These are presentation improvements; server-side lifecycle, authorization and wallet rules remain authoritative.
+
+## Public seller profiles
+Public profiles at `/sellers/[id]` show a seller's introduction, expertise, languages, self-reported availability, active services, and up to eight portfolio samples. Sellers edit these details from Profile. Samples are self-reported and must be owned or shared with permission; they are not verified credentials. Optional sample links must use HTTPS without embedded credentials and open externally with no referrer. Availability does not pause listings.
+
+The public API uses an explicit field allowlist and excludes account email, credentials, wallet data and private order details. Suspended accounts and buyers are not listed. Review summaries are derived from completed seller orders; only the latest 50 reviews are returned, with buyer first names and no buyer or order IDs. Existing document-backed users need no SQL migration for the optional profile fields.

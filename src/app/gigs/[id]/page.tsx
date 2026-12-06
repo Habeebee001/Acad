@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import UploadFiles from "@/components/UploadFiles";
 import ReportButton from "@/components/ReportButton";
 import { useEffect, useState } from "react";
@@ -73,7 +74,7 @@ export default function GigDetail() {
           </div>
 
           <div className="card p-6 mt-6">
-            <h2 className="font-bold text-lg mb-3">About the seller</h2>
+            <div className="flex items-center justify-between gap-3 mb-3"><h2 className="font-bold text-lg">About the seller</h2><Link className="text-sm text-acad-green font-semibold" href={`/sellers/${seller.id}`}>View seller profile →</Link></div>
             <p className="text-gray-700">{seller?.bio}</p>
             <div className="grid grid-cols-2 gap-4 mt-4 text-sm">
               <div><span className="text-gray-500">From</span><br /><b>{seller?.country || "—"}</b></div>

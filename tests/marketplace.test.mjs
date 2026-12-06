@@ -45,6 +45,32 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
     const detail = await request(`/api/gigs/${gig.id}`);
     assert.ok(!JSON.stringify(detail.data).includes('passwordHash'));
   });
+  await t.test('seller profiles publish allowlisted data and validate portfolio ownership edits', async () => {
+    const portfolio = [{ title: 'Research mentoring sample', category: 'Research', description: 'A self-authored demonstration of a structured research learning plan.', url: 'https://example.org/sample' }];
+    const saved = await request('/api/users', 'PATCH', { headline: 'Research and project mentor', availability: 'LIMITED', portfolio }, seller.cookie);
+    assert.equal(saved.r.status, 200, JSON.stringify(saved.data));
+    const profile = await request(`/api/sellers/${seller.user.id}`);
+    assert.equal(profile.r.status, 200); assert.equal(profile.data.seller.headline, 'Research and project mentor');
+    assert.equal(profile.data.seller.portfolio[0].title, portfolio[0].title);
+    assert.equal(profile.data.seller.availability, 'LIMITED');
+    for (const key of ['email','passwordHash','balance','earnings','pendingClearance','tokenVersion','isVerified']) assert.equal(Object.hasOwn(profile.data.seller,key), false, key);
+    assert.ok(profile.data.gigs.every(g=>g.status === 'ACTIVE' && g.sellerId === seller.user.id));
+    assert.equal((await request(`/api/sellers/${buyer.user.id}`)).r.status, 404);
+    assert.equal((await request(`/api/sellers/${randomUUID()}`)).r.status, 404);
+    assert.equal((await request('/api/users','PATCH',{portfolio})).r.status,401);
+    assert.equal((await request('/api/users','PATCH',{id:seller.user.id,portfolio},buyer.cookie)).r.status,400);
+    for (const url of ['javascript:alert(1)','http://example.org/sample','https://user:pass@example.org/sample']) {
+      assert.equal((await request('/api/users','PATCH',{portfolio:[{...portfolio[0],url}]},seller.cookie)).r.status,400);
+    }
+    assert.equal((await request('/api/users','PATCH',{portfolio:Array(9).fill(portfolio[0])},seller.cookie)).r.status,400);
+    assert.equal((await request('/api/users','PATCH',{availability:'VERIFIED_EXPERT'},seller.cookie)).r.status,400);
+    const stored = await db.execute({sql:'SELECT document FROM users WHERE id=?',args:[seller.user.id]});
+    const suspended = JSON.parse(stored.rows[0].document); suspended.suspended=true;
+    await db.execute({sql:'UPDATE users SET document=? WHERE id=?',args:[JSON.stringify(suspended),seller.user.id]});
+    assert.equal((await request(`/api/sellers/${seller.user.id}`)).r.status,404);
+    suspended.suspended=false;
+    await db.execute({sql:'UPDATE users SET document=? WHERE id=?',args:[JSON.stringify(suspended),seller.user.id]});
+  });
   await t.test('server rejects tampered extras and invalid packages', async () => {
     assert.equal((await request('/api/orders', 'POST', { gigId: gig.id, extras: [{ name: 'Fake discount', price: -100 }] }, buyer.cookie)).r.status, 400);
     assert.equal((await request(`/api/gigs/${gig.id}`, 'PATCH', { sellerId: buyer.user.id }, seller.cookie)).r.status, 400);
