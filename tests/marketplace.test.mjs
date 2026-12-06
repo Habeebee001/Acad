@@ -71,6 +71,18 @@ test('Acad marketplace integration', { timeout: 120000 }, async t => {
     suspended.suspended=false;
     await db.execute({sql:'UPDATE users SET document=? WHERE id=?',args:[JSON.stringify(suspended),seller.user.id]});
   });
+  await t.test('discovery API validates filters and returns matching package terms', async () => {
+    assert.equal((await request('/api/gigs?deliveryDays=-1')).r.status,400);
+    assert.equal((await request('/api/gigs?maxPrice=invalid')).r.status,400);
+    const result = await request('/api/gigs?language=english&deliveryDays=180&maxPrice=10000&sort=price_asc');
+    assert.equal(result.r.status,200); assert.ok(result.data.gigs.length>0);
+    for(const g of result.data.gigs) {
+      assert.ok(g.matchingPackage.price<=10000 && g.matchingPackage.deliveryDays<=180);
+      assert.ok(g.seller.languages.some(l=>l.toLowerCase()==='english'));
+      assert.equal(Object.hasOwn(g.seller,'email'),false);
+    }
+    assert.ok(Array.isArray(result.data.languages));
+  });
   await t.test('server rejects tampered extras and invalid packages', async () => {
     assert.equal((await request('/api/orders', 'POST', { gigId: gig.id, extras: [{ name: 'Fake discount', price: -100 }] }, buyer.cookie)).r.status, 400);
     assert.equal((await request(`/api/gigs/${gig.id}`, 'PATCH', { sellerId: buyer.user.id }, seller.cookie)).r.status, 400);

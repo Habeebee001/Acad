@@ -1,3 +1,4 @@
+import { discover, discoverySchema } from "@/lib/discovery";
 import { refreshSellerLevel } from "@/lib/seller-levels";
 import { gigSchema } from "@/lib/validation";
 import { api } from "@/lib/api";
@@ -6,24 +7,9 @@ import { loadDB, saveDB, uid, nowISO } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 
 async function handleGET(req: Request) {
-  const { searchParams } = new URL(req.url);
+  const filters = discoverySchema.parse(Object.fromEntries(new URL(req.url).searchParams));
   const db = loadDB();
-  let gigs = db.gigs.filter((g) => g.status === "ACTIVE");
-  const q = (searchParams.get("q") || "").toLowerCase();
-  const cat = searchParams.get("category");
-  const discipline = searchParams.get("discipline");
-  const maxPrice = searchParams.get("maxPrice");
-  const sort = searchParams.get("sort") || "recommended";
-  if (q) gigs = gigs.filter((g) => (g.title + " " + g.description + " " + g.tags.join(" ")).toLowerCase().includes(q));
-  if (cat) gigs = gigs.filter((g) => g.category === cat);
-  if (discipline) gigs = gigs.filter((g) => g.discipline === discipline);
-  if (maxPrice) gigs = gigs.filter((g) => Math.min(...g.packages.map((p) => p.price)) <= Number(maxPrice));
-  if (sort === "price_asc") gigs.sort((a, b) => Math.min(...a.packages.map((p) => p.price)) - Math.min(...b.packages.map((p) => p.price)));
-  if (sort === "price_desc") gigs.sort((a, b) => Math.min(...b.packages.map((p) => p.price)) - Math.min(...a.packages.map((p) => p.price)));
-  if (sort === "rating") gigs.sort((a, b) => b.rating - a.rating);
-  if (sort === "newest") gigs.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-  const enriched = gigs.map((g) => ({ ...g, seller: db.users.find((u) => u.id === g.sellerId) ? { id: g.sellerId, name: db.users.find((u) => u.id === g.sellerId)!.name, username: db.users.find((u) => u.id === g.sellerId)!.username, rating: db.users.find((u) => u.id === g.sellerId)!.rating, sellerLevel: db.users.find((u) => u.id === g.sellerId)!.sellerLevel, isOnline: db.users.find((u) => u.id === g.sellerId)!.isOnline } : null }));
-  return NextResponse.json({ gigs: enriched });
+  return NextResponse.json(discover(db.gigs, db.users, filters));
 }
 
 async function handlePOST(req: Request) {

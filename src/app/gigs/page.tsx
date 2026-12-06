@@ -1,44 +1,31 @@
 "use client";
 import { useEffect, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import GigCard from "@/components/GigCard";
-import { CATEGORIES, DISCIPLINES } from "@/lib/utils";
-
+import { CATEGORIES, DISCIPLINES, money } from "@/lib/utils";
+const defaults={q:"",category:"",discipline:"",language:"",deliveryDays:"",maxPrice:"",sort:"recommended"};
 function BrowseInner() {
-  const sp = useSearchParams();
-  const [status, setStatus] = useState("loading");
-  const [gigs, setGigs] = useState<any[]>([]);
-  const [q, setQ] = useState(sp.get("q") || "");
-  const [category, setCategory] = useState(sp.get("category") || "");
-  const [discipline, setDiscipline] = useState("");
-  const [sort, setSort] = useState("recommended");
-  const [maxPrice, setMaxPrice] = useState("");
-
-  const load = () => {
-    const p = new URLSearchParams({ q, category, discipline, sort, maxPrice });
-    setStatus("loading");
-    fetch(`/api/gigs?${p}`).then(r => { if (!r.ok) throw Error(); return r.json(); }).then(d => { setGigs(d.gigs || []); setStatus("ready"); }).catch(() => setStatus("error"));
-  };
-  useEffect(load, [category, discipline, sort, maxPrice]);
-  useEffect(() => { setQ(sp.get("q") || ""); setCategory(sp.get("category") || ""); const p = new URLSearchParams({ q: sp.get("q") || "", category: sp.get("category") || "" }); setStatus("loading"); fetch(`/api/gigs?${p}`).then(r => { if (!r.ok) throw Error(); return r.json(); }).then(d => { setGigs(d.gigs || []); setStatus("ready"); }).catch(() => setStatus("error")); }, [sp]);
-
-  return (
-    <div className="max-w-7xl mx-auto px-5 sm:px-8 py-12">
-      <p className="eyebrow mb-3">The Acad marketplace</p>
-      <h1 className="text-3xl font-extrabold">{category || "Browse services"}</h1>
-      <p className="text-gray-500 mt-1">Find the right expertise. Compare scope, delivery times and seller reviews.</p>
-      <div className="card p-4 mt-6 flex flex-wrap gap-3 items-end">
-        <div className="flex-1 min-w-[200px]"><label htmlFor="filter-search" className="label">Search</label><input id="filter-search" className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search services…" /></div>
-        <div><label htmlFor="filter-category" className="label">Category</label><select id="filter-category" className="input" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c.name}>{c.name}</option>)}</select></div>
-        <div><label htmlFor="filter-discipline" className="label">Discipline</label><select id="filter-discipline" className="input" value={discipline} onChange={(e) => setDiscipline(e.target.value)}><option value="">All disciplines</option>{DISCIPLINES.map((d) => <option key={d}>{d}</option>)}</select></div>
-        <div><label htmlFor="filter-max" className="label">Max price (USD)</label><input id="filter-max" min="0" type="number" className="input w-32" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} placeholder="e.g. 100" /></div>
-        <div><label htmlFor="filter-sort" className="label">Sort by</label><select id="filter-sort" className="input" value={sort} onChange={(e) => setSort(e.target.value)}><option value="recommended">Recommended</option><option value="rating">Best rating</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option><option value="newest">Newest</option></select></div>
-        <button onClick={load} className="btn-green">Apply</button>
-      </div>
-      {status === "loading" ? <p role="status" className="py-16 text-center text-gray-500">Finding services…</p> : status === "error" ? <div role="alert" className="card mt-8 p-10 text-center">Unable to load services. <button onClick={load} className="text-acad-green underline">Try again</button></div> : gigs.length === 0 ? <div className="text-center py-20 text-gray-500">No gigs match your filters. Try clearing filters or <a href="/gigs/new" className="text-acad-green font-semibold">create the first gig</a>.</div> : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-8">{gigs.map((g) => <GigCard key={g.id} gig={g} />)}</div>
-      )}
-    </div>
-  );
+ const sp=useSearchParams(), router=useRouter(), url=sp.toString();
+ const [form,setForm]=useState(defaults), [gigs,setGigs]=useState<any[]>([]), [languages,setLanguages]=useState<string[]>([]), [status,setStatus]=useState("loading"), [error,setError]=useState(""), [retry,setRetry]=useState(0);
+ const [selected,setSelected]=useState<any[]>([]), [message,setMessage]=useState("");
+ useEffect(()=>{
+  const params=new URLSearchParams(url);setForm(Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,params.get(k)||v])) as typeof defaults);
+  const controller=new AbortController();setStatus("loading");
+  fetch(`/api/gigs?${url}`,{signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"Unable to load services");if(!controller.signal.aborted){setGigs(d.gigs||[]);setLanguages(d.languages||[]);setStatus("ready");}}).catch(e=>{if(!controller.signal.aborted){setError(e.message);setStatus("error");}});
+  return()=>controller.abort();
+ },[url,retry]);
+ function apply(e:React.FormEvent){e.preventDefault();const p=new URLSearchParams();Object.entries(form).forEach(([k,v])=>{if(v&&v!==defaults[k as keyof typeof defaults])p.set(k,v);});router.push(`/gigs${p.size?`?${p}`:""}`,{scroll:false});}
+ function toggle(g:any){setMessage("");if(selected.some(s=>s.id===g.id)){setSelected(selected.filter(s=>s.id!==g.id));return;}if(selected.length===3){setMessage("Compare up to three services. Remove one to choose another.");return;}setSelected([...selected,g]);}
+ return <div className="max-w-7xl mx-auto px-5 sm:px-8 py-12"><p className="eyebrow mb-3">The Acad marketplace</p><h1 className="text-3xl sm:text-4xl font-semibold">Find the right expertise.</h1><p className="text-sm text-gray-500 mt-3">Narrow your search, compare the details and choose your next collaborator.</p>
+ <form onSubmit={apply} className="card p-5 mt-7"><div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4"><label className="block sm:col-span-2"><span className="label">Search services</span><input className="input" maxLength={200} value={form.q} onChange={e=>setForm({...form,q:e.target.value})} placeholder="Try data analysis or project mentoring"/></label>
+ {([{key:"category",label:"Category",options:CATEGORIES.map(c=>c.name)},{key:"discipline",label:"Discipline",options:DISCIPLINES},{key:"language",label:"Seller language",options:[...new Set([...languages,...(form.language?[form.language]:[])])] as string[]}] as const).map(f=><label key={f.key} className="block"><span className="label">{f.label}</span><select className="input" value={form[f.key]} onChange={e=>setForm({...form,[f.key]:e.target.value})}><option value="">Any {f.key}</option>{f.options.map(v=><option key={v}>{v}</option>)}</select></label>)}
+ <label className="block"><span className="label">Delivery within</span><select className="input" value={form.deliveryDays} onChange={e=>setForm({...form,deliveryDays:e.target.value})}><option value="">Any delivery time</option>{[1,3,7,14,30,60,180].map(n=><option value={n} key={n}>{n} {n===1?"day":"days"}</option>)}{form.deliveryDays&&![1,3,7,14,30,60,180].includes(Number(form.deliveryDays))&&<option value={form.deliveryDays}>{form.deliveryDays} days</option>}</select></label>
+ <label className="block"><span className="label">Package budget (USD)</span><input type="number" min="0" max="10000" step="0.01" className="input" placeholder="Maximum price" value={form.maxPrice} onChange={e=>setForm({...form,maxPrice:e.target.value})}/></label><label className="block"><span className="label">Sort by</span><select className="input" value={form.sort} onChange={e=>setForm({...form,sort:e.target.value})}>{[["recommended","Recommended"],["rating","Best rated"],["price_asc","Price: low to high"],["price_desc","Price: high to low"],["newest","Newest"]].map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label></div>
+ <div className="mt-5 flex flex-wrap items-center gap-4"><button className="btn-green text-sm">Apply filters</button><Link href="/gigs" onClick={()=>setForm(defaults)} className="text-sm text-gray-500 underline underline-offset-4">Clear filters</Link><p className="text-xs text-gray-500">Budget and delivery must match the same package. Buyer service fee is additional.</p></div></form>
+ {message&&<p role="status" className="card p-4 mt-5 text-sm">{message}</p>}
+ {selected.length>0&&<section className="card mt-6 p-5 border-green-200" aria-label="Compare selected services"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Your comparison ({selected.length}/3)</h2><p className="text-xs text-gray-500 mt-1">Package details captured when selected. Confirm current terms on the service page before ordering.</p></div><button className="text-sm text-gray-500 underline" onClick={()=>setSelected([])}>Clear comparison</button></div><div className="overflow-x-auto mt-5"><table className="w-full text-sm text-left min-w-[560px]"><caption className="sr-only">Selected package terms, prices and seller details</caption><thead><tr><th scope="col" className="p-3 border-b">Package detail</th>{selected.map(g=><th scope="col" className="p-3 border-b align-top w-1/4" key={g.id}><Link href={`/gigs/${g.id}`} className="font-semibold text-acad-green">{g.title}</Link><button onClick={()=>toggle(g)} className="block text-xs text-gray-500 underline mt-2 font-normal" aria-label={`Remove ${g.title} from comparison`}>Remove</button></th>)}</tr></thead><tbody>{[ ["Seller",(g:any)=>g.seller?.name||"Seller"],["Seller language",(g:any)=>g.seller?.languages?.join(", ")||"Not provided"],["Selected package",(g:any)=>g.matchingPackage.name],["Price before fees",(g:any)=>money(g.matchingPackage.price)],["Delivery",(g:any)=>`${g.matchingPackage.deliveryDays} day(s)`],["Included revisions",(g:any)=>g.matchingPackage.revisions],["Package features",(g:any)=>g.matchingPackage.features.join(" · ")||"See service description"],["Service reviews",(g:any)=>g.ratingCount?`${g.rating} / 5 (${g.ratingCount})`:"No reviews yet"] ].map(([label,value]:any)=><tr key={label}><th scope="row" className="p-3 border-b font-medium text-gray-500">{label}</th>{selected.map(g=><td key={g.id} className="p-3 border-b align-top">{value(g)}</td>)}</tr>)}</tbody></table></div></section>}
+ {status==="loading"?<p role="status" className="py-16 text-center text-gray-500">Finding services…</p>:status==="error"?<div role="alert" className="card p-8 mt-6"><p>{error}</p><button className="btn-outline mt-4" onClick={()=>setRetry(retry+1)}>Try again</button><Link href="/gigs" className="inline-block ml-4 text-sm underline">Reset search</Link></div>:<><p role="status" className="text-sm text-gray-500 mt-7">{gigs.length} matching {gigs.length===1?"service":"services"} · Select up to three to compare</p>{gigs.length?<div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-5">{gigs.map(g=><div key={g.id} className="flex flex-col min-w-0"><GigCard gig={g}/><div className="card p-3 mt-2 text-xs"><p className="text-gray-500 mb-3">Matching package: <b>{g.matchingPackage.name}</b> · {money(g.matchingPackage.price)} · {g.matchingPackage.deliveryDays} day(s)</p><button aria-pressed={selected.some(s=>s.id===g.id)} onClick={()=>toggle(g)} className={`w-full py-2 rounded-lg border font-semibold ${selected.some(s=>s.id===g.id)?"bg-acad-navy text-white":"bg-white text-gray-600"}`}>{selected.some(s=>s.id===g.id)?"Remove from comparison":"Add to comparison"}</button></div></div>)}</div>:<div className="card p-12 mt-5 text-center"><h2 className="text-xl font-semibold">No services match this search</h2><p className="text-sm text-gray-500 mt-3">Try a broader budget, more delivery time or another language.</p><Link href="/gigs" className="btn-outline mt-5">Clear filters</Link></div>}</>}
+ </div>;
 }
-export default function Browse() { return <Suspense><BrowseInner /></Suspense>; }
+export default function Browse(){return <Suspense fallback={<p role="status" className="py-20 text-center">Loading marketplace…</p>}><BrowseInner/></Suspense>;}
