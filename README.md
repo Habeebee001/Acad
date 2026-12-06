@@ -31,3 +31,6 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for Turso, provider configuration, workers, s
 
 ## Custom offers in the inbox
 Sellers can send a fixed-scope quote for an active gig from an existing conversation. Quotes include price, delivery days, revisions and expiry. Buyers may accept or decline; sellers may withdraw an open quote. Acceptance creates a normal order using the agreed terms and reserves available wallet credit, with replay/double-spend protection. Live payment collection remains a separate, pending provider setup.
+
+## Order workspace
+The dashboard highlights participant-specific next actions and upcoming deadlines. Orders support search and filters, deep links from the dashboard, local-time delivery/review deadlines, guarded completion/cancellation/dispute actions, separate action drafts, and a refreshable activity/file history. These are presentation improvements; server-side lifecycle, authorization and wallet rules remain authoritative.
